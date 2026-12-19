@@ -11,6 +11,17 @@ const app = await createApp({
   staticDir,
   publicHost: process.env.PUBLIC_HOST,
   accessPin: process.env.ACCESS_PIN,
+}).catch((error: unknown) => {
+  const code = (error as NodeJS.ErrnoException | null)?.code;
+  if (code === 'EACCES' || code === 'EPERM' || code === 'EROFS') {
+    // typical on Linux: Docker created the folder for root, the app runs as user 1000
+    console.error(
+      `Cannot write to the data folder ${dataDir}. ` +
+        'On Linux run "sudo chown -R 1000:1000 data" next to compose.yaml and start again.',
+    );
+    process.exit(1);
+  }
+  throw error;
 });
 
 app.server.listen(port, () => {
