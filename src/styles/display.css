@@ -326,7 +326,7 @@
 
 /* all other doors step back a little */
 .calendar.has-selection .door:not(.is-selected) > :is(.door__leaf, .door__niche) {
-  opacity: 0.55;
+  opacity: 0.72;
 }
 
 /* ---------- light of the opening ---------- */
