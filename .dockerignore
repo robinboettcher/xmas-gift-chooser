@@ -1,0 +1,17 @@
+.git
+.github
+.githooks
+node_modules
+dist
+build
+data
+prototype
+coverage
+.env
+.env.*
+*.md
+*.log
+Dockerfile
+compose.yaml
+.dockerignore
+docs

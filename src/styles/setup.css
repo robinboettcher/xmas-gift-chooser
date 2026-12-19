@@ -1,0 +1,320 @@
+/* The setup, the same view on the TV page and on the remote. */
+
+.setup {
+  display: grid;
+  height: 100dvh;
+  font-size: var(--ui);
+}
+
+/* list and footer share one cell: the list scrolls underneath the footer */
+.setup__scroll,
+.setup__footer {
+  grid-area: 1 / 1;
+}
+
+.setup__scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: calc(1.25em + env(safe-area-inset-top)) calc(1em + env(safe-area-inset-right)) 9.5em
+    calc(1em + env(safe-area-inset-left));
+}
+
+.setup__scroll > * {
+  max-width: 62em;
+  margin-inline: auto;
+}
+
+.setup--display .setup__scroll {
+  padding: 5vh 5vw 8.5em;
+}
+
+.setup__title {
+  font-family: var(--font-display);
+  font-weight: var(--font-display-weight);
+  font-size: 2.2em;
+  line-height: 1.08;
+  letter-spacing: var(--font-display-tracking);
+}
+
+.setup__lead {
+  max-width: 36em;
+  margin-top: 0.5em;
+  margin-inline: 0;
+  color: var(--muted);
+}
+
+.setup .remote-card {
+  margin-top: 1.25em;
+}
+
+.setup__people {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 21em), 1fr));
+  gap: 0.75em;
+  margin-top: 1.25em;
+}
+
+.person {
+  display: grid;
+  gap: 0.8em;
+  align-content: start;
+  padding: 0.9em;
+  border-radius: 1.1em;
+  background: var(--night-2);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07);
+}
+
+.person__main {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.7em;
+  align-items: start;
+}
+
+.avatar--portrait {
+  width: 2.75em;
+}
+
+.person__remove {
+  display: grid;
+  place-items: center;
+  width: 2.75em;
+  height: 2.75em;
+  border-radius: 50%;
+  color: var(--muted);
+  transition:
+    transform var(--press) ease-out,
+    background-color var(--quick) ease-out;
+}
+
+.person__remove:active {
+  transform: scale(0.92);
+  background: rgb(243 234 216 / 0.1);
+}
+
+@media (hover: hover) {
+  .person__remove:hover {
+    background: rgb(243 234 216 / 0.1);
+    color: var(--danger);
+  }
+}
+
+.person__gifts {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1em;
+}
+
+.person__label {
+  font-weight: 600;
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 0.2em;
+  padding: 0.2em;
+  border-radius: 99em;
+  background: var(--recess);
+}
+
+.stepper__button {
+  display: grid;
+  place-items: center;
+  width: 2.6em;
+  height: 2.6em;
+  border-radius: 50%;
+  background: rgb(243 234 216 / 0.11);
+  touch-action: manipulation;
+  transition:
+    transform var(--press) ease-out,
+    opacity var(--quick) ease-out;
+}
+
+.stepper__button:active:not(:disabled) {
+  transform: scale(0.9);
+}
+
+.stepper__button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.stepper__value {
+  min-width: 2.2ch;
+  text-align: center;
+  font-size: 1.2em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.person__photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6em;
+}
+
+.thumb-wrap {
+  position: relative;
+}
+
+.thumb {
+  display: grid;
+  place-items: center;
+  width: 3.75em;
+  height: 3.75em;
+  overflow: hidden;
+  border-radius: 0.7em;
+  background: var(--recess);
+  touch-action: manipulation;
+  transition: transform var(--press) ease-out;
+}
+
+.thumb:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.thumb--main {
+  box-shadow:
+    0 0 0 0.12em var(--night-2),
+    0 0 0 0.3em var(--gold);
+}
+
+.thumb--add {
+  align-content: center;
+  gap: 0.15em;
+  border: 0.0625em dashed var(--line-strong);
+  color: var(--muted);
+}
+
+.thumb--add:disabled {
+  opacity: 0.4;
+}
+
+.thumb__label {
+  font-size: 0.68em;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.thumb__remove {
+  position: absolute;
+  top: -0.45em;
+  right: -0.45em;
+  display: grid;
+  place-items: center;
+  width: 1.6em;
+  height: 1.6em;
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 0.1em 0.4em rgb(0 0 0 / 0.4);
+}
+
+/* the visible circle is small, the area that reacts is not */
+.thumb__remove::before {
+  content: '';
+  position: absolute;
+  inset: -0.55em;
+}
+
+.thumb__remove .icon {
+  width: 0.9em;
+  height: 0.9em;
+  stroke-width: 3;
+}
+
+.person__hint {
+  margin-top: 0.5em;
+  color: var(--muted);
+  font-size: 0.9em;
+}
+
+.setup__below {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5em;
+  margin-top: 1em;
+}
+
+.button--add {
+  margin-right: auto;
+}
+
+/* a translucent bar: the list keeps scrolling underneath */
+.setup__footer {
+  z-index: 2;
+  align-self: end;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6em 1.25em;
+  padding: 0.8em calc(1em + env(safe-area-inset-right)) calc(0.8em + env(safe-area-inset-bottom))
+    calc(1em + env(safe-area-inset-left));
+  border-top: 1px solid rgb(255 255 255 / 0.1);
+  background: rgb(15 26 51 / 0.74);
+  backdrop-filter: blur(20px) saturate(160%);
+}
+
+.setup--display .setup__footer {
+  padding: 0.8em 5vw max(0.8em, 5vh);
+}
+
+.setup__status {
+  min-width: 0;
+}
+
+.setup__summary {
+  font-weight: 700;
+}
+
+.setup__message {
+  color: var(--danger);
+  font-size: 0.92em;
+}
+
+.setup__message:empty {
+  display: none;
+}
+
+.setup__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6em;
+  margin-left: auto;
+}
+
+.setup.is-busy .setup__people,
+.setup.is-busy .setup__below {
+  pointer-events: none;
+  opacity: 0.6;
+}
+
+/* phones: one column, buttons across the whole width, within reach of the thumb */
+@media (max-width: 640px) {
+  .setup--remote .setup__actions {
+    width: 100%;
+  }
+  .setup--remote .setup__actions .button {
+    flex: 1 1 auto;
+  }
+  .setup--remote .setup__title {
+    font-size: 1.9em;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .setup__footer {
+    background: var(--night);
+    backdrop-filter: none;
+  }
+}

@@ -1,2 +1,207 @@
 # xmas-gift-chooser
-TV advent calendar that draws who unwraps the next Christmas gift, with an iPad as remote.
+
+An advent calendar for Christmas Eve that decides who unwraps the next present: every gift is a door on the TV, and opening a door reveals a name. It runs on a laptop next to the TV, is controlled from any phone or tablet in the room, and works without internet.
+
+![The calendar on the TV with a few doors already open](docs/screenshot-calendar.jpg)
+
+|                          The reveal on the TV                          |                                    The remote on a phone                                    |
+| :--------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------: |
+| ![A door has opened and shows who is next](docs/screenshot-reveal.jpg) | <img src="docs/screenshot-remote.png" alt="The remote control page on a phone" width="260"> |
+
+The app speaks German. The screenshots show the built-in sample data.
+
+## Features
+
+- One door per gift. Behind each door waits a person, drawn at the moment the door opens.
+- Fair draw: everybody unwraps exactly as many gifts as were entered, and nobody is up twice in a row unless it cannot be avoided.
+- A small show for every door with light, particles and sound. Four variants take turns, the last door gets a longer moment, and a finale closes the evening.
+- Optional photos. With several photos per person, the calendar shows a different one each time.
+- Remote control in the browser of any phone or tablet (iOS and Android). Nothing to install, several devices at once.
+- Setup inside the app, on the laptop or on the phone. No files to edit.
+- Undo at any time, and nothing is lost when the page is reloaded.
+- Readable from the sofa: large type, strong contrast, safe margins for TVs. Tested with up to 60 doors.
+- Respects "reduce motion": the show turns into a plain crossfade.
+- Runs locally in one hardened Docker container. Names and photos never leave your home network.
+
+## Requirements
+
+- A laptop or PC with [Docker Desktop](https://www.docker.com/products/docker-desktop/) (or Docker Engine with the Compose plugin), connected to the TV, for example with an HDMI cable
+- A current browser on that laptop (Chrome, Edge, Firefox or Safari)
+- A phone or tablet in the same Wi-Fi as the laptop
+- Internet access once, to build the image. The evening itself works offline.
+
+## Quick start
+
+1. Get the code:
+
+   ```sh
+   git clone https://github.com/robinboettcher/xmas-gift-chooser.git
+   cd xmas-gift-chooser
+   ```
+
+2. Build and start the app. The first start takes a few minutes.
+
+   ```sh
+   docker compose up -d
+   ```
+
+3. On the laptop, open <http://localhost:8080> and switch to full screen (press `F`).
+4. Connect a phone or tablet: enter the address of the laptop in the box on the page (see [Finding the address of the laptop](#finding-the-address-of-the-laptop)) and scan the QR code that appears.
+5. Enter the people, the number of gifts for each of them and, if you like, photos. Then press **Kalender starten**.
+
+Linux only: the app runs as user 1000 and needs to own its data folder. Before the first start run
+
+```sh
+mkdir -p data && sudo chown 1000:1000 data
+```
+
+### Finding the address of the laptop
+
+Phones cannot reach `localhost`, they need the address of the laptop in your home network.
+
+- Windows: open the command prompt, run `ipconfig` and read the line "IPv4 Address", for example `192.168.0.42`.
+- macOS: System Settings → Wi-Fi → Details.
+- Linux: `ip -4 addr`.
+
+Type it into the address box on the setup page or under the phone symbol. To keep it for good, set `PUBLIC_HOST` (next section).
+
+## Configuration
+
+Everything works without configuration. To change a default, copy `.env.example` to `.env`, edit it and run `docker compose up -d` again.
+
+```sh
+cp .env.example .env
+```
+
+| Variable      | Default | Meaning                                                                                                  |
+| ------------- | ------- | -------------------------------------------------------------------------------------------------------- |
+| `PUBLIC_HOST` | empty   | Address or name of the laptop in your home network. Used for the QR code and accepted as host name.      |
+| `ACCESS_PIN`  | empty   | If set, every device has to enter this PIN once. Recommended as soon as guests share your Wi-Fi.         |
+| `PORT`        | `8080`  | Port on the laptop. Change it only if 8080 is taken; the address then becomes `http://localhost:<port>`. |
+
+People, gift counts and photos live in the folder `data` next to `compose.yaml`. The running game is stored in the browser of the laptop.
+
+## How to play
+
+1. Somebody picks a door. On the phone, tap a door and then **Türchen … öffnen**. A single tap never opens a door.
+2. The door opens on the TV and shows who unwraps a present now.
+3. Press **Weiter**. The person who was just drawn picks the next door.
+4. After the last door the calendar says "Frohe Weihnachten!". **Neuer Kalender** starts over with new doors.
+
+The menu (`···`) on the remote offers a random door, undo, the list of people and a new calendar. Undo takes back the last door, as often as you like, also while a door is opening.
+
+People, gift counts and photos can be changed during the evening. Changing photos or names keeps the calendar; adding or removing people or gifts starts a new one, after a confirmation.
+
+### Without a phone
+
+If the Wi-Fi gives up, the laptop is enough:
+
+| Input                | Effect                            |
+| -------------------- | --------------------------------- |
+| Click on a door      | opens it                          |
+| Arrow keys           | move the marker                   |
+| Digits               | mark the door with that number    |
+| `Enter` or `Space`   | open the marked door, or "Weiter" |
+| `Esc` or `Backspace` | remove the marker                 |
+| `Z`                  | open a random door                |
+| `U`                  | undo                              |
+| `F`                  | full screen on and off            |
+
+## Tips for the evening
+
+- Phone or tablet: switch off the automatic screen lock for the evening. Browsers only keep the screen awake on secure connections, which a home network address is not. If the device does lock, the remote shows the current state again as soon as it wakes up.
+- Add the remote page to the home screen (share menu → "Add to Home Screen"). It then opens without the address bar.
+- Laptop: switch off sleep and the screen saver and plug in the charger.
+- Sound: browsers stay silent until the page was clicked or a key was pressed once. Click anywhere on the TV page after opening it. A gold dot on the speaker symbol means the page still waits for that click.
+- Set the TV to a picture mode without overscan ("Just Scan", "1:1" or "PC") if the edges look cut off.
+- Do a test round a day before. **Beispieldaten laden** on the empty setup page fills in six sample people.
+
+## Troubleshooting
+
+**The phone cannot open the page.**
+
+- Phone and laptop must be in the same network. Guest Wi-Fi often isolates devices from each other; use the normal Wi-Fi.
+- Windows asks on the first start whether Docker may accept connections. Allow it for private networks. If you missed the question: Windows Security → Firewall & network protection → Allow an app through firewall → Docker Desktop, "Private" ticked. The network itself must be set to "Private" as well.
+- Check the address: it is the IPv4 address of the laptop, followed by `:8080/remote`.
+
+**The QR code shows `localhost`.** The phone would look for the app on itself. Enter the address of the laptop under the phone symbol, or set `PUBLIC_HOST`.
+
+**The page only shows `forbidden-host` when opened by name.** For protection against DNS rebinding the app only answers to IP addresses, `localhost` and the name in `PUBLIC_HOST`. Put the name you use into `PUBLIC_HOST`.
+
+**No sound.** Click once on the TV page, check the speaker symbol at the top right and the volume of laptop and TV. With HDMI, the laptop has to send its sound to the TV.
+
+**The remote says "Der Fernseher ist nicht verbunden".** The TV page is closed or the laptop is asleep. Open <http://localhost:8080> on the laptop again; the game continues where it stopped.
+
+**The container keeps restarting on Linux.** `docker compose logs` then says that the data folder is not writable. Run `sudo chown -R 1000:1000 data`.
+
+**Port 8080 is already in use.** Set `PORT` in `.env` to a free port.
+
+## Security and privacy
+
+- **Home network only.** The app is made for a network you trust. Never forward its port on your router and never put it on the internet. There is no HTTPS and no user management.
+- **PIN.** Without `ACCESS_PIN`, everybody in your Wi-Fi can open and control the calendar. With guests in the Wi-Fi, set a PIN. It is a courtesy lock, not strong protection: the connection is not encrypted.
+- **Your data stays with you.** Names and photos are stored only in the folder `data` on your laptop. The app loads nothing from the internet and sends nothing anywhere.
+- **Photos lose their metadata.** Every upload is decoded and saved as a new JPEG of at most 1200 × 1200 pixels. Location, camera data and everything else inside the original file is dropped. The original is not kept.
+- The container runs without root, with a read-only file system and without Linux capabilities.
+
+Details and how to report a problem: [SECURITY.md](SECURITY.md).
+
+## Updating and resetting
+
+Update to the latest version:
+
+```sh
+git pull
+docker compose up -d --build
+```
+
+Stop the app:
+
+```sh
+docker compose down
+```
+
+Start from scratch: use **Alles zurücksetzen** on the setup page, or stop the app and delete the folder `data`.
+
+## Development
+
+You need Node.js 22 or newer.
+
+```sh
+npm ci
+npm run dev
+```
+
+`npm run dev` starts the server on port 8080 and Vite on <http://localhost:5173> (TV page) and <http://localhost:5173/remote> (remote).
+
+| Command             | What it does                               |
+| ------------------- | ------------------------------------------ |
+| `npm test`          | unit and integration tests (Vitest)        |
+| `npm run lint`      | ESLint                                     |
+| `npm run typecheck` | TypeScript, client and server              |
+| `npm run format`    | Prettier                                   |
+| `npm run build`     | client into `dist`, server into `build`    |
+| `npm start`         | runs the built app like the container does |
+
+```text
+src/core      rules of the game: draw, state, storage (no DOM)
+src/shared    schemas for config, state and messages, used by client and server
+src/net       API client and WebSocket link
+src/ui        TV page (display), remote, setup and shared parts
+src/styles    design tokens and styles
+server        HTTP API, photo store, WebSocket relay, security
+```
+
+The TV page owns the game. The server stores people and photos and relays messages between TV and remotes; it never draws.
+
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/); a Git hook and the CI check them. More in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+[MIT](LICENSE)
+
+Bundled third-party work:
+
+- [GSAP](https://gsap.com/) drives the animations. It is free to use under the [GSAP standard license](https://gsap.com/standard-license), which is not an open source license. Read it before you reuse the bundled code elsewhere.
+- The typefaces [Gloock](https://fonts.google.com/specimen/Gloock) (door numbers and initials), [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/) (headlines and names, chosen for readers with low vision) and [Figtree](https://fonts.google.com/specimen/Figtree) (everything else) are bundled through [Fontsource](https://fontsource.org/) under the SIL Open Font License 1.1.
+- All sounds are generated in the browser. The app ships no audio files.

@@ -1,0 +1,193 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { Snapshot } from '../src/shared/schema.js';
+import {
+  closed,
+  inbox,
+  opened,
+  pause,
+  people,
+  refused,
+  startServer,
+  type Harness,
+} from './testing/harness.js';
+
+let server: Harness;
+beforeEach(async () => {
+  server = await startServer({ limits: { connections: 5 } });
+});
+afterEach(async () => {
+  await server.stop();
+});
+
+const snapshot: Snapshot = {
+  view: 'game',
+  phase: 'idle',
+  selected: 3,
+  opening: null,
+  columns: 2,
+  game: {
+    version: 1,
+    roster: [
+      { id: '00000000-0000-4000-8000-000000000001', gifts: 1 },
+      { id: '00000000-0000-4000-8000-000000000002', gifts: 1 },
+    ],
+    doors: [{ number: 2 }, { number: 1 }],
+    history: [],
+    sound: true,
+  },
+};
+
+async function pair() {
+  const display = server.connect('display');
+  const toDisplay = inbox(display);
+  await opened(display);
+  const remote = server.connect('remote');
+  const toRemote = inbox(remote);
+  await opened(remote);
+  return { display, remote, toDisplay, toRemote };
+}
+
+describe('handshake', () => {
+  it('rejects a foreign or missing origin', async () => {
+    expect(await refused(server.connect('remote', { origin: 'http://evil.example' }))).toBe(403);
+    expect(await refused(server.connect('display', { origin: 'http://127.0.0.1:1' }))).toBe(403);
+    expect(await refused(server.connect('remote', { origin: 'null' }))).toBe(403);
+  });
+
+  it('rejects a foreign host name', async () => {
+    const socket = server.connect('remote', {
+      origin: 'http://evil.example:8080',
+      headers: { Host: 'evil.example:8080' },
+    });
+    expect(await refused(socket)).toBe(403);
+  });
+
+  it('rejects unknown roles and other paths', async () => {
+    expect(await refused(server.connect('admin'))).toBe(400);
+    expect(await refused(server.connect(''))).toBe(400);
+  });
+
+  it('allows a limited number of connections', async () => {
+    const sockets = [];
+    for (let i = 0; i < 5; i++) {
+      const socket = server.connect('remote');
+      await opened(socket);
+      sockets.push(socket);
+    }
+    expect(await refused(server.connect('remote'))).toBe(503);
+    sockets[0]?.close();
+    await closed(sockets[0]!);
+    const again = server.connect('remote');
+    await opened(again);
+  });
+});
+
+describe('relay', () => {
+  it('passes commands from a remote to the TV page', async () => {
+    const { remote, toDisplay, toRemote } = await pair();
+    const commands = [
+      { type: 'hello' },
+      { type: 'select', door: 7 },
+      { type: 'select', door: null },
+      { type: 'open', door: 7 },
+      { type: 'next' },
+      { type: 'undo' },
+      { type: 'random' },
+      { type: 'newGame' },
+    ];
+    for (const command of commands) remote.send(JSON.stringify(command));
+    await toDisplay.waitFor((m) => m.type === 'newGame');
+    expect(toDisplay.messages.filter((m) => m.type !== 'presence')).toEqual(commands);
+    // commands are not echoed to remotes
+    expect(toRemote.messages.every((m) => m.type === 'presence')).toBe(true);
+  });
+
+  it('passes the state from the TV page to all remotes', async () => {
+    const { display, toRemote, toDisplay } = await pair();
+    const second = server.connect('remote');
+    await opened(second);
+    const toSecond = inbox(second);
+    display.send(JSON.stringify({ type: 'state', snapshot }));
+    expect(await toRemote.waitFor((m) => m.type === 'state')).toEqual({ type: 'state', snapshot });
+    expect(await toSecond.waitFor((m) => m.type === 'state')).toEqual({ type: 'state', snapshot });
+    expect(toDisplay.messages.every((m) => m.type === 'presence')).toBe(true);
+  });
+
+  it('drops messages that do not match the schema', async () => {
+    const { display, remote, toDisplay, toRemote } = await pair();
+    const fromRemote: unknown[] = [
+      { type: 'open' },
+      { type: 'open', door: '7' },
+      { type: 'open', door: 7, extra: true },
+      { type: 'open', door: 0 },
+      { type: 'open', door: 1e9 },
+      { type: 'shutdown' },
+      { type: 'state', snapshot },
+      { type: 'configChanged' },
+      { type: 'presence', displays: 5, remotes: 5 },
+      { door: 7 },
+      [],
+      null,
+      7,
+    ];
+    for (const message of fromRemote) remote.send(JSON.stringify(message));
+    remote.send('not json');
+    remote.send(Buffer.from([1, 2, 3]));
+    const fromDisplay: unknown[] = [
+      { type: 'open', door: 7 },
+      { type: 'state' },
+      { type: 'state', snapshot: { ...snapshot, extra: 1 } },
+      { type: 'state', snapshot: { ...snapshot, phase: 'party' } },
+      {
+        type: 'state',
+        snapshot: {
+          ...snapshot,
+          game: { ...snapshot.game, doors: [{ number: 1, photo: '../../etc/passwd' }] },
+        },
+      },
+      { type: 'configChanged' },
+    ];
+    for (const message of fromDisplay) display.send(JSON.stringify(message));
+    // a valid message at the end proves that everything before it was handled
+    remote.send(JSON.stringify({ type: 'next' }));
+    display.send(JSON.stringify({ type: 'state', snapshot }));
+    await toDisplay.waitFor((m) => m.type === 'next');
+    await toRemote.waitFor((m) => m.type === 'state');
+    expect(toDisplay.messages.filter((m) => m.type !== 'presence')).toEqual([{ type: 'next' }]);
+    expect(toRemote.messages.filter((m) => m.type !== 'presence')).toEqual([
+      { type: 'state', snapshot },
+    ]);
+  });
+
+  it('closes a connection that sends a message over 16 KB', async () => {
+    const { remote } = await pair();
+    remote.send(JSON.stringify({ type: 'hello', pad: 'x'.repeat(17 * 1024) }));
+    expect(await closed(remote)).toBe(1009);
+  });
+
+  it('limits the number of messages per second', async () => {
+    const { remote, toDisplay } = await pair();
+    for (let i = 0; i < 200; i++) remote.send(JSON.stringify({ type: 'next' }));
+    await pause(200);
+    const passed = toDisplay.messages.filter((m) => m.type === 'next').length;
+    expect(passed).toBeGreaterThan(0);
+    expect(passed).toBeLessThanOrEqual(60);
+  });
+
+  it('tells everybody who is connected', async () => {
+    const { display, toRemote } = await pair();
+    await toRemote.waitFor((m) => m.type === 'presence' && m.displays === 1 && m.remotes === 1);
+    display.close();
+    await toRemote.waitFor((m) => m.type === 'presence' && m.displays === 0);
+  });
+
+  it('announces a saved configuration to all pages', async () => {
+    const { toDisplay, toRemote } = await pair();
+    const reply = await server.request('PUT', '/api/config', {
+      body: { version: 1, players: people(2) },
+    });
+    expect(reply.status).toBe(200);
+    await toDisplay.waitFor((m) => m.type === 'configChanged');
+    await toRemote.waitFor((m) => m.type === 'configChanged');
+  });
+});

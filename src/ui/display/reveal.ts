@@ -1,0 +1,293 @@
+/**
+ * The large reveal: door number, round photo, name in very large type.
+ * The photo flies in from the niche of the door and back again along the
+ * same path. The reveal stays until somebody continues.
+ */
+import gsap from 'gsap';
+import { avatar } from '../avatar';
+import { h, replace } from '../dom';
+import { LIVELY, SMOOTH } from './fx/spring';
+
+export interface RevealContent {
+  door: number;
+  name: string;
+  photo: string | undefined;
+  colorIndex: number;
+  /** e.g. "Danach warten noch 2 Geschenke auf …" */
+  afterwards: string;
+}
+
+export interface Box {
+  /** centre and size on screen, in px */
+  x: number;
+  y: number;
+  size: number;
+}
+
+/** Splits a name into words that stay together and single letters to animate. */
+function nameNodes(name: string): { nodes: Node[]; letters: HTMLElement[] } {
+  const letters: HTMLElement[] = [];
+  const nodes: Node[] = [];
+  // break after spaces and hyphens only
+  const words = name.split(/(?<=[\s-])/u);
+  for (const word of words) {
+    const trimmed = word.trimEnd();
+    if (trimmed !== '') {
+      const wordEl = h('span', { class: 'reveal__word' });
+      for (const letter of Array.from(trimmed)) {
+        const el = h('span', { class: 'reveal__letter' }, letter);
+        letters.push(el);
+        wordEl.append(el);
+      }
+      nodes.push(wordEl);
+    }
+    if (trimmed.length !== word.length) nodes.push(document.createTextNode(' '));
+  }
+  return { nodes, letters };
+}
+
+export class Reveal {
+  readonly el: HTMLElement;
+  private readonly scrim = h('div', { class: 'reveal__scrim' });
+  private readonly content: HTMLElement;
+  private readonly door = h('p', { class: 'reveal__door' });
+  private readonly hero = h('div', { class: 'reveal__hero' });
+  private readonly halo = h('div', { class: 'reveal__halo' });
+  private readonly photo = h('div', { class: 'reveal__photo' });
+  private readonly ring = h(
+    'div',
+    { class: 'ring', 'aria-hidden': 'true' },
+    h('div', { class: 'ring__clip ring__clip--right' }, h('div', { class: 'ring__arc' })),
+    h('div', { class: 'ring__clip ring__clip--left' }, h('div', { class: 'ring__arc' })),
+  );
+  private readonly name = h('h2', { class: 'reveal__name' });
+  private readonly line = h('p', { class: 'reveal__line' }, 'darf ein Geschenk auspacken');
+  private readonly extra = h('p', { class: 'reveal__extra' });
+  private readonly next: HTMLButtonElement;
+  private letters: HTMLElement[] = [];
+  private breathing: gsap.core.Tween | null = null;
+
+  constructor(onNext: () => void) {
+    this.next = h(
+      'button',
+      { class: 'button button--primary button--large reveal__next', type: 'button' },
+      'Weiter',
+    );
+    this.next.addEventListener('click', onNext);
+    this.hero.append(this.halo, this.photo, this.ring);
+    this.content = h(
+      'div',
+      { class: 'reveal__content', role: 'dialog', 'aria-modal': 'true' },
+      this.door,
+      this.hero,
+      this.name,
+      this.line,
+      this.extra,
+      this.next,
+    );
+    this.el = h('div', { class: 'reveal', hidden: true }, this.scrim, this.content);
+  }
+
+  get isOpen(): boolean {
+    return !this.el.hidden;
+  }
+
+  private get texts(): HTMLElement[] {
+    return [this.door, this.line, this.extra, this.next];
+  }
+
+  /** The wrapper has no box of its own (display: contents), these two have. */
+  private get layers(): HTMLElement[] {
+    return [this.scrim, this.content];
+  }
+
+  private get arcs(): HTMLElement[] {
+    return [...this.ring.querySelectorAll<HTMLElement>('.ring__arc')];
+  }
+
+  private fill(content: RevealContent): void {
+    this.door.textContent = `Türchen ${content.door}`;
+    replace(this.photo, avatar(content.name, content.colorIndex, content.photo, 'avatar--hero'));
+    const { nodes, letters } = nameNodes(content.name);
+    this.letters = letters;
+    replace(this.name, ...nodes);
+    this.name.setAttribute('aria-label', content.name);
+    this.extra.textContent = content.afterwards;
+    this.el.classList.toggle('reveal--long', content.name.length > 14);
+    this.content.setAttribute(
+      'aria-label',
+      `Türchen ${content.door}: ${content.name} darf ein Geschenk auspacken`,
+    );
+  }
+
+  /** Shrinks the name until its longest word fits between the screen edges. */
+  private fit(): void {
+    this.name.style.fontSize = '';
+    const words = [...this.name.querySelectorAll<HTMLElement>('.reveal__word')];
+    const widest = Math.max(0, ...words.map((word) => word.offsetWidth));
+    const available = this.name.clientWidth;
+    if (widest > available && available > 0) {
+      const size = parseFloat(getComputedStyle(this.name).fontSize);
+      this.name.style.fontSize = `${Math.floor((size * available) / widest)}px`;
+    }
+  }
+
+  private stopBreathing(): void {
+    this.breathing?.kill();
+    this.breathing = null;
+  }
+
+  /** Where the photo sits on screen once the reveal stands. */
+  private heroBox(): Box {
+    const rect = this.photo.getBoundingClientRect();
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, size: rect.width };
+  }
+
+  /** Shows the standing reveal at once, e.g. after a reload. */
+  showInstant(content: RevealContent): void {
+    this.reset();
+    this.fill(content);
+    this.el.hidden = false;
+    this.fit();
+    gsap.set(this.arcs, { rotation: 180 });
+    this.hold();
+  }
+
+  /** Fades in without any flight, for people who prefer reduced motion. */
+  fadeIn(content: RevealContent): gsap.core.Timeline {
+    this.reset();
+    this.fill(content);
+    this.el.hidden = false;
+    this.fit();
+    gsap.set(this.arcs, { rotation: 180 });
+    return gsap
+      .timeline()
+      .fromTo(this.layers, { opacity: 0 }, { opacity: 1, duration: 0.4, ease: 'power1.out' });
+  }
+
+  fadeOut(): gsap.core.Timeline {
+    this.stopBreathing();
+    return gsap
+      .timeline()
+      .to(this.layers, { opacity: 0, duration: 0.3, ease: 'power1.in' })
+      .add(() => this.reset());
+  }
+
+  /**
+   * Builds the entrance: the photo leaves the niche (given as a box on
+   * screen) and grows to its place, then name, ring and lines follow.
+   * `onName` fires on the frame the name starts, for sound and particles.
+   */
+  enter(content: RevealContent, from: Box, onName: (hero: Box) => void): gsap.core.Timeline {
+    this.reset();
+    this.fill(content);
+    this.el.hidden = false;
+    this.fit();
+
+    const to = this.heroBox();
+    const stagger = Math.min(0.045, 0.6 / Math.max(1, this.letters.length));
+    const timeline = gsap.timeline();
+
+    gsap.set([...this.texts, this.ring, this.halo], { opacity: 0 });
+    gsap.set(this.letters, { opacity: 0, yPercent: 55, rotation: 6 });
+    gsap.set(this.arcs, { rotation: 0 });
+    gsap.set(this.scrim, { opacity: 0 });
+    // The photo waits exactly on top of the one in the niche, invisible until
+    // the timeline reaches this point. Then one replaces the other unnoticed.
+    gsap.set(this.hero, {
+      x: from.x - to.x,
+      y: from.y - to.y,
+      scale: from.size / to.size,
+      opacity: 0,
+      transformOrigin: '50% 50%',
+    });
+
+    timeline
+      .set(this.hero, { opacity: 1 }, 0)
+      // the photo lifts out of the niche and grows, the calendar steps back
+      .to(this.scrim, { opacity: 1, duration: 0.9, ease: 'power2.out' }, 0)
+      .to(this.hero, { x: 0, y: 0, scale: 1, duration: LIVELY.duration, ease: LIVELY.ease }, 0)
+      .to(this.halo, { opacity: 1, duration: 0.8, ease: 'power1.out' }, 0.35)
+      .addLabel('name', 0.95)
+      .add(() => onName(this.heroBox()), 'name')
+      .to(this.door, { opacity: 1, duration: 0.4, ease: 'power2.out' }, 'name-=0.25')
+      .to(
+        this.letters,
+        { opacity: 1, yPercent: 0, rotation: 0, duration: 0.55, ease: 'back.out(1.6)', stagger },
+        'name',
+      )
+      // the golden ring draws itself around the photo, half by half
+      .set(this.ring, { opacity: 1 }, 'name')
+      .to(this.arcs[0] ?? [], { rotation: 180, duration: 0.4, ease: 'power2.in' }, 'name')
+      .to(this.arcs[1] ?? [], { rotation: 180, duration: 0.45, ease: 'power2.out' }, 'name+=0.4')
+      .fromTo(
+        [this.line, this.extra],
+        { y: 24 },
+        { y: 0, opacity: 1, duration: 0.6, ease: SMOOTH.ease, stagger: 0.12 },
+        'name+=0.35',
+      )
+      .to(this.next, { opacity: 1, duration: 0.4, ease: 'power1.out' }, 'name+=0.9');
+    return timeline;
+  }
+
+  /** Quiet motion while the reveal stands: the ring breathes. */
+  hold(): void {
+    this.stopBreathing();
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    this.breathing = gsap.to([this.ring, this.halo], {
+      scale: 1.035,
+      duration: 2.2,
+      ease: 'sine.inOut',
+      yoyo: true,
+      repeat: -1,
+    });
+  }
+
+  /** The way back: text leaves, the photo returns to its niche. */
+  exit(to: Box): gsap.core.Timeline {
+    this.stopBreathing();
+    const from = this.heroBox();
+    return gsap
+      .timeline()
+      .to([...this.texts, this.name, this.ring, this.halo], {
+        opacity: 0,
+        duration: 0.28,
+        ease: 'power1.in',
+      })
+      .to(
+        this.hero,
+        {
+          x: to.x - from.x,
+          y: to.y - from.y,
+          scale: to.size / from.size,
+          duration: SMOOTH.duration,
+          ease: SMOOTH.ease,
+        },
+        0.1,
+      )
+      .to(this.scrim, { opacity: 0, duration: 0.7, ease: 'power2.inOut' }, 0.2);
+  }
+
+  /** Hides the reveal and clears all animation leftovers. */
+  reset(): void {
+    this.stopBreathing();
+    const parts = [
+      this.content,
+      this.scrim,
+      this.hero,
+      this.halo,
+      this.ring,
+      this.name,
+      ...this.texts,
+      ...this.letters,
+      ...this.arcs,
+    ];
+    gsap.killTweensOf(parts);
+    gsap.set(parts, { clearProps: 'all' });
+    this.el.hidden = true;
+  }
+
+  focusNext(): void {
+    this.next.focus({ preventScroll: true });
+  }
+}

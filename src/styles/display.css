@@ -1,0 +1,816 @@
+/*
+ * The TV page. Everything is sized in rem, and 1rem follows the screen
+ * (16px at 1080p), so 720p, 1080p and 4K show exactly the same picture.
+ * Nothing scrolls. 5 percent of every edge stay free for overscan.
+ */
+
+.game {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 1.5rem;
+  padding: 5vh 5vw;
+  background:
+    radial-gradient(120% 80% at 30% 0%, rgb(24 41 77 / 0.9), transparent 60%), var(--night);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* ---------- top bar ---------- */
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+  min-height: 5rem;
+}
+
+.status {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-weight: var(--font-display-weight);
+  font-size: 4rem; /* 64px at 1080p */
+  line-height: 1.2;
+  letter-spacing: var(--font-display-tracking);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.status__name {
+  display: inline-block;
+  max-width: 15ch;
+  overflow: hidden;
+  color: var(--gold);
+  font-weight: inherit;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+
+.tools {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.tool {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 50%;
+  background: rgb(243 234 216 / 0.07);
+  color: var(--muted);
+  transition:
+    transform var(--press) ease-out,
+    background-color var(--quick) ease-out,
+    color var(--quick) ease-out;
+}
+
+.tool .icon {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+/* sound is on but the browser still waits for a first click */
+.tool--waiting {
+  position: relative;
+}
+
+.tool--waiting::after {
+  content: '';
+  position: absolute;
+  top: 0.35rem;
+  right: 0.35rem;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  background: var(--gold);
+}
+
+.tool:active {
+  transform: scale(0.94);
+}
+
+@media (hover: hover) {
+  .tool:hover {
+    background: rgb(243 234 216 / 0.16);
+    color: var(--paper);
+  }
+}
+
+/* ---------- stage: calendar and sidebar ---------- */
+
+.stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 28rem;
+  gap: 2rem;
+  min-height: 0;
+}
+
+.calendar-area {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+
+.calendar-area.is-showing {
+  z-index: 2;
+}
+
+/* the "camera": moving in on a door scales and shifts the whole calendar */
+.camera {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  transform-origin: 0 0;
+}
+
+.calendar {
+  display: grid;
+  grid-template-columns: repeat(var(--columns, 6), var(--door, 8rem));
+  grid-auto-rows: var(--door, 8rem);
+  gap: 0.75rem;
+}
+
+/* ---------- a door ---------- */
+
+.door {
+  position: relative;
+  width: var(--door);
+  height: var(--door);
+  border-radius: calc(var(--door) * 0.075);
+  perspective: calc(var(--door) * 3.5);
+  cursor: pointer;
+  /* lift and scale use their own properties, GSAP owns "transform" */
+  transition:
+    scale var(--calm) var(--ease-out),
+    translate var(--calm) var(--ease-out);
+}
+
+.door.is-open {
+  cursor: default;
+}
+
+.door--cranberry {
+  --tone: var(--cranberry);
+  --tone-ink: var(--paper);
+}
+.door--paper {
+  --tone: var(--paper);
+  --tone-ink: #7c1d2a;
+}
+.door--fir {
+  --tone: var(--fir);
+  --tone-ink: var(--paper);
+}
+.door--gold {
+  --tone: var(--gold);
+  --tone-ink: var(--ink);
+}
+
+/* the niche behind the leaf */
+.door__niche {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  align-items: center;
+  gap: 3%;
+  padding: 7% 6% 5%;
+  overflow: hidden;
+  border-radius: inherit;
+  background: var(--recess);
+  box-shadow:
+    inset 0 calc(var(--door) * 0.04) calc(var(--door) * 0.1) rgb(0 0 0 / 0.7),
+    inset 0 0 0 1px rgb(255 255 255 / 0.06);
+  transition: opacity var(--calm) ease-out;
+}
+
+.door__light {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle at 50% 42%,
+    var(--fx-light, #ffd27a) 0%,
+    color-mix(in srgb, var(--fx-light, #ffd27a) 40%, transparent) 42%,
+    transparent 78%
+  );
+  opacity: 0;
+}
+
+/* the round place of the photo */
+.door__slot {
+  position: relative;
+  height: 100%;
+  max-width: 100%;
+  aspect-ratio: 1;
+}
+
+.avatar--door {
+  width: 100%;
+  height: 100%;
+}
+
+.door__name {
+  position: relative;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--paper);
+  font-size: max(1.75rem, calc(var(--door) * 0.125));
+  font-weight: 600;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* the photo is on its way to the large reveal or back */
+.door.is-away .door__slot,
+.door.is-away .door__name {
+  visibility: hidden;
+}
+
+/* the leaf: printed paper with a large number and a dashed inner frame */
+.door__leaf {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: inherit;
+  background:
+    linear-gradient(155deg, rgb(255 255 255 / 0.14), transparent 42%, rgb(0 0 0 / 0.14)),
+    var(--tone);
+  box-shadow:
+    0 calc(var(--door) * 0.025) calc(var(--door) * 0.07) rgb(0 0 0 / 0.4),
+    inset 0 1px 0 rgb(255 255 255 / 0.22);
+  color: var(--tone-ink);
+  transform-origin: 0 50%;
+  transition: opacity var(--calm) ease-out;
+}
+
+.door__leaf::before {
+  content: '';
+  position: absolute;
+  inset: 6.5%;
+  border: max(1px, calc(var(--door) * 0.012)) dashed currentColor;
+  border-radius: calc(var(--door) * 0.045);
+  opacity: 0.5;
+}
+
+.door__number {
+  font-family: var(--font-door);
+  font-weight: 400;
+  font-size: calc(var(--door) * 0.47);
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: lining-nums;
+}
+
+/* a band of light that runs across the leaf */
+.door__sheen {
+  position: absolute;
+  top: -10%;
+  bottom: -10%;
+  left: 0;
+  width: 42%;
+  background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.6), transparent);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* light that leaks around the leaf before the door opens */
+.door__gap {
+  position: absolute;
+  inset: -1.5%;
+  border-radius: inherit;
+  box-shadow:
+    0 0 calc(var(--door) * 0.16) calc(var(--door) * 0.025) var(--fx-light, #ffd27a),
+    inset 0 0 calc(var(--door) * 0.05) calc(var(--door) * 0.012) var(--fx-light, #ffd27a);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* selection: the door lifts a little and gets a golden, slowly pulsing glow */
+.door::after {
+  content: '';
+  position: absolute;
+  inset: calc(var(--door) * -0.045);
+  border-radius: calc(var(--door) * 0.11);
+  box-shadow:
+    0 0 0 max(0.25rem, calc(var(--door) * 0.035)) var(--gold),
+    0 0 calc(var(--door) * 0.4) var(--gold-glow);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--quick) ease-out;
+}
+
+.door.is-selected {
+  z-index: 2;
+  scale: 1.05;
+  translate: 0 -3%;
+}
+
+.door.is-selected::after {
+  opacity: 1;
+  animation: halo 2.6s ease-in-out infinite;
+}
+
+@keyframes halo {
+  50% {
+    opacity: 0.6;
+  }
+}
+
+/* all other doors step back a little */
+.calendar.has-selection .door:not(.is-selected) > :is(.door__leaf, .door__niche) {
+  opacity: 0.72;
+}
+
+/* ---------- light of the opening ---------- */
+
+.rays,
+.flash {
+  position: fixed;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.rays {
+  top: 50%;
+  left: 50%;
+  width: 150vmin;
+  height: 150vmin;
+  margin: -75vmin 0 0 -75vmin;
+  background: repeating-conic-gradient(
+    from 0deg,
+    color-mix(in srgb, var(--fx-light, #ffd27a) 60%, transparent) 0deg 4deg,
+    transparent 4deg 15deg
+  );
+  -webkit-mask-image: radial-gradient(circle, #000 0, rgb(0 0 0 / 0.55) 16%, transparent 48%);
+  mask-image: radial-gradient(circle, #000 0, rgb(0 0 0 / 0.55) 16%, transparent 48%);
+}
+
+.flash {
+  inset: 0;
+  background: radial-gradient(
+    circle at 50% 50%,
+    color-mix(in srgb, var(--fx-light, #ffd27a) 75%, #fff) 0,
+    transparent 58%
+  );
+}
+
+/* ---------- sidebar ---------- */
+
+.sidebar {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-height: 0;
+  padding: 1rem;
+  border-radius: 1.5rem;
+  background: var(--night-2);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.09),
+    0 1rem 3rem rgb(0 0 0 / 0.28);
+}
+
+.sidebar__people {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.sidebar__list {
+  --avatar: 4.5rem;
+  --row-gap: 0.375rem;
+  --row-pad: 0.375rem;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--row-gap);
+  min-height: 0;
+}
+
+.sidebar__list[data-count='7'],
+.sidebar__list[data-count='8'] {
+  --avatar: 4rem;
+  --row-pad: 0.25rem;
+}
+
+.sidebar__list[data-count='9'],
+.sidebar__list[data-count='10'] {
+  --avatar: 3.5rem;
+  --row-gap: 0.125rem;
+  --row-pad: 0.125rem;
+}
+
+.player {
+  position: relative;
+  display: grid;
+  flex: 1 1 0;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.875rem;
+  min-height: 0;
+  max-height: 6.5rem;
+  padding: var(--row-pad) 0.75rem;
+  border-radius: 1rem;
+}
+
+.avatar--side {
+  width: var(--avatar);
+}
+
+/* even the initials keep the smallest size that reads from the sofa */
+.avatar--side .avatar__initials {
+  font-size: max(1.75rem, 42cqw);
+}
+
+.player__body {
+  min-width: 0;
+}
+
+.player__name {
+  display: block;
+  overflow: hidden;
+  font-size: 2.25rem; /* 36px at 1080p */
+  font-weight: 600;
+  line-height: 1.06;
+  letter-spacing: -0.012em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player__meta {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.pips {
+  display: flex;
+  flex: none;
+  gap: 0.1875rem;
+}
+
+.pip {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 0.1875rem;
+  background: var(--gold);
+}
+
+.pip--gone {
+  background: transparent;
+  box-shadow: inset 0 0 0 0.125rem rgb(169 182 211 / 0.5);
+}
+
+/* never by colour alone: the number is written out as well */
+.player__count {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 1.75rem;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.player__check {
+  display: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: var(--gold);
+  color: var(--ink);
+}
+
+.player__check .icon {
+  width: 1.4rem;
+  height: 1.4rem;
+  stroke-width: 3;
+}
+
+.player.is-done .player__check {
+  display: grid;
+}
+
+/* the golden highlight behind the person who chooses next */
+.sidebar__highlight {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  border-radius: 1rem;
+  background: rgb(224 169 59 / 0.15);
+  box-shadow: inset 0 0 0 0.1875rem var(--gold);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sidebar__progress {
+  color: var(--muted);
+  font-size: 1.75rem;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.sidebar__extra:empty {
+  display: none;
+}
+
+.sidebar .remote-card {
+  padding: 0.75rem;
+  border-radius: 1rem;
+  background: var(--recess);
+  font-size: 1.75rem;
+}
+
+.sidebar .remote-card__qr {
+  width: 8.5rem;
+}
+
+.sidebar .remote-card__title {
+  font-size: 1em;
+}
+
+.sidebar .remote-card__text > p:not(.remote-card__url) {
+  display: none;
+}
+
+.sidebar .remote-card__url {
+  font-weight: 500;
+  line-height: 1.15;
+}
+
+/* ---------- particles ---------- */
+
+.fx {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* ---------- the large reveal ---------- */
+
+/* scrim and content are separate layers, the particles fall in between */
+.reveal,
+.finale {
+  display: contents;
+}
+
+.reveal__scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: rgb(10 18 38 / 0.8);
+  backdrop-filter: blur(1.25rem) saturate(120%);
+}
+
+.reveal__content {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 5vh 5vw;
+  text-align: center;
+}
+
+.reveal__door {
+  margin-bottom: 2.25rem;
+  color: var(--gold);
+  font-size: 2.25rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.16em; /* small caps style label: wider tracking */
+  text-transform: uppercase;
+}
+
+.reveal__hero {
+  position: relative;
+  flex: none;
+  width: 21rem;
+  height: 21rem;
+  margin-bottom: 2rem;
+}
+
+.reveal--long .reveal__hero {
+  width: 15rem;
+  height: 15rem;
+}
+
+.reveal__photo {
+  position: absolute;
+  inset: 0;
+}
+
+.avatar--hero {
+  width: 100%;
+  height: 100%;
+  box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 0.55);
+}
+
+.reveal__halo {
+  position: absolute;
+  inset: -45%;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--fx-light, #ffd27a) 42%, transparent) 0,
+    transparent 64%
+  );
+}
+
+/*
+ * The golden ring draws itself with rotations only: each half of the circle
+ * is a window, and behind it a half ring turns into view.
+ */
+.ring {
+  position: absolute;
+  inset: -1.1rem;
+}
+
+.ring__clip,
+.ring__arc {
+  position: absolute;
+  inset: 0;
+}
+
+.ring__clip--right {
+  clip-path: inset(-10% -10% -10% 50%);
+}
+
+.ring__clip--left {
+  clip-path: inset(-10% 50% -10% -10%);
+}
+
+.ring__arc {
+  border: 0.4rem solid var(--gold);
+  border-radius: 50%;
+}
+
+.ring__clip--right .ring__arc {
+  clip-path: inset(-10% 50% -10% -10%);
+}
+
+.ring__clip--left .ring__arc {
+  clip-path: inset(-10% -10% -10% 50%);
+}
+
+.reveal__name {
+  max-width: 100%;
+  margin-bottom: 1rem;
+  font-family: var(--font-display);
+  font-weight: var(--font-display-weight);
+  font-size: 10rem; /* 160px at 1080p */
+  line-height: 1;
+  letter-spacing: var(--font-display-tracking);
+}
+
+.reveal__word {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.reveal__letter {
+  display: inline-block;
+}
+
+.reveal__line {
+  font-size: 3rem;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.008em;
+}
+
+.reveal__extra {
+  margin-top: 0.6rem;
+  color: var(--muted);
+  font-size: 2rem;
+  line-height: 1.25;
+}
+
+.reveal__next {
+  margin-top: 2rem;
+}
+
+/* ---------- finale ---------- */
+
+.finale__scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: radial-gradient(
+    ellipse 75% 60% at 50% 50%,
+    rgb(10 18 38 / 0.93) 0,
+    rgb(10 18 38 / 0.9) 45%,
+    rgb(10 18 38 / 0.5) 100%
+  );
+}
+
+.finale__content {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  padding: 5vh 5vw;
+  text-align: center;
+}
+
+.finale__title {
+  font-family: var(--font-display);
+  font-weight: var(--font-display-weight);
+  font-size: 11rem;
+  line-height: 1;
+  letter-spacing: var(--font-display-tracking);
+}
+
+.finale__word {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.finale__letter {
+  display: inline-block;
+}
+
+.finale__text {
+  color: var(--muted);
+  font-size: 2.5rem;
+}
+
+.finale__actions {
+  display: flex;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+/* ---------- hint: the browser needs one click before it plays sound ---------- */
+
+.sound-hint {
+  position: fixed;
+  bottom: 5vh;
+  left: 50%;
+  z-index: 45;
+  padding: 0.5rem 1.5rem;
+  border-radius: 99rem;
+  background: rgb(10 18 38 / 0.82);
+  box-shadow: inset 0 0 0 1px var(--line);
+  backdrop-filter: blur(1rem);
+  font-size: 1.75rem;
+  translate: -50% 0;
+  pointer-events: none;
+}
+
+/* ---------- people who ask for less ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .door,
+  .door__niche,
+  .door__leaf,
+  .tool {
+    transition: none;
+  }
+  .door.is-selected::after {
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .reveal__scrim {
+    background: rgb(10 18 38 / 0.97);
+    backdrop-filter: none;
+  }
+  .sound-hint {
+    background: var(--recess);
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .sidebar,
+  .door__niche {
+    box-shadow: inset 0 0 0 0.125rem var(--paper);
+  }
+  .reveal__scrim {
+    background: var(--recess);
+  }
+}

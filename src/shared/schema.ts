@@ -1,0 +1,202 @@
+/**
+ * Schemas and types shared by the server, the TV page and the remote page.
+ * Every request body and every WebSocket message is checked against these.
+ */
+import * as v from 'valibot';
+
+export const LIMITS = {
+  minPlayers: 2,
+  maxPlayers: 10,
+  minGifts: 1,
+  maxGifts: 12,
+  maxNameLength: 30,
+  maxPhotosPerPlayer: 20,
+  /** maxPlayers * maxGifts */
+  maxDoors: 120,
+  jsonBodyBytes: 64 * 1024,
+  wsMessageBytes: 16 * 1024,
+  uploadBytes: 5 * 1024 * 1024,
+  maxConnections: 20,
+  photoEdge: 1200,
+  maxPinLength: 64,
+} as const;
+
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+export const PLAYER_ID_PATTERN = new RegExp(`^${UUID}$`);
+export const PHOTO_FILE_PATTERN = new RegExp(`^${UUID}\\.jpg$`);
+
+const PlayerId = v.pipe(v.string(), v.regex(PLAYER_ID_PATTERN));
+const PhotoFile = v.pipe(v.string(), v.regex(PHOTO_FILE_PATTERN));
+const Name = v.pipe(
+  v.string(),
+  v.trim(),
+  v.minLength(1),
+  v.maxLength(LIMITS.maxNameLength),
+  // no control characters (line breaks, tabs, escape sequences)
+  v.regex(/^[^\p{Cc}]*$/u),
+);
+const Gifts = v.pipe(
+  v.number(),
+  v.integer(),
+  v.minValue(LIMITS.minGifts),
+  v.maxValue(LIMITS.maxGifts),
+);
+const Photos = v.pipe(v.array(PhotoFile), v.maxLength(LIMITS.maxPhotosPerPlayer));
+const DoorNumber = v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(LIMITS.maxDoors));
+
+function unique(values: readonly string[]): boolean {
+  return new Set(values).size === values.length;
+}
+
+/* ---------- configuration ---------- */
+
+export const PlayerSchema = v.strictObject({
+  id: PlayerId,
+  name: Name,
+  gifts: Gifts,
+  /** file names in data/photos, photos[0] is the main photo */
+  photos: Photos,
+});
+export type Player = v.InferOutput<typeof PlayerSchema>;
+
+export const ConfigSchema = v.pipe(
+  v.strictObject({
+    version: v.literal(1),
+    players: v.pipe(
+      v.array(PlayerSchema),
+      v.minLength(LIMITS.minPlayers),
+      v.maxLength(LIMITS.maxPlayers),
+    ),
+  }),
+  v.check((c) => unique(c.players.map((p) => p.id)), 'duplicate player id'),
+  v.check((c) => unique(c.players.flatMap((p) => p.photos)), 'duplicate photo'),
+);
+export type Config = v.InferOutput<typeof ConfigSchema>;
+
+/** Body of PUT /api/config. New players carry no id, the server assigns one. */
+export const ConfigInputSchema = v.pipe(
+  v.strictObject({
+    version: v.literal(1),
+    players: v.pipe(
+      v.array(
+        v.strictObject({
+          id: v.optional(PlayerId),
+          name: Name,
+          gifts: Gifts,
+          photos: Photos,
+        }),
+      ),
+      v.minLength(LIMITS.minPlayers),
+      v.maxLength(LIMITS.maxPlayers),
+    ),
+  }),
+  v.check(
+    (c) => unique(c.players.flatMap((p) => (p.id === undefined ? [] : [p.id]))),
+    'duplicate player id',
+  ),
+  v.check((c) => unique(c.players.flatMap((p) => p.photos)), 'duplicate photo'),
+);
+export type ConfigInput = v.InferOutput<typeof ConfigInputSchema>;
+
+export const LoginSchema = v.strictObject({
+  pin: v.pipe(v.string(), v.minLength(1), v.maxLength(LIMITS.maxPinLength)),
+});
+
+/** Response of GET and PUT /api/config. */
+export type ConfigResponse = {
+  config: Config | null;
+  /** value of PUBLIC_HOST, if set */
+  publicHost: string | null;
+};
+
+/* ---------- game state (lives on the TV page) ---------- */
+
+export const DoorSchema = v.strictObject({
+  number: DoorNumber,
+  openedBy: v.optional(PlayerId),
+  photo: v.optional(PhotoFile),
+});
+export type Door = v.InferOutput<typeof DoorSchema>;
+
+export const GameStateSchema = v.strictObject({
+  version: v.literal(1),
+  /** who plays with how many gifts; a calendar is only valid for this roster */
+  roster: v.pipe(
+    v.array(v.strictObject({ id: PlayerId, gifts: Gifts })),
+    v.maxLength(LIMITS.maxPlayers),
+  ),
+  /** order in the array = position in the grid */
+  doors: v.pipe(v.array(DoorSchema), v.maxLength(LIMITS.maxDoors)),
+  /** door numbers in the order they were opened */
+  history: v.pipe(v.array(DoorNumber), v.maxLength(LIMITS.maxDoors)),
+  /** door number whose large reveal is currently shown */
+  reveal: v.optional(DoorNumber),
+  sound: v.boolean(),
+});
+export type GameState = v.InferOutput<typeof GameStateSchema>;
+
+/* ---------- WebSocket messages ---------- */
+
+/** Sent by a remote, relayed to the TV page. */
+export const CommandSchema = v.variant('type', [
+  /** asks the TV page to send its current state */
+  v.strictObject({ type: v.literal('hello') }),
+  v.strictObject({ type: v.literal('select'), door: v.nullable(DoorNumber) }),
+  v.strictObject({ type: v.literal('open'), door: DoorNumber }),
+  v.strictObject({ type: v.literal('next') }),
+  v.strictObject({ type: v.literal('undo') }),
+  v.strictObject({ type: v.literal('random') }),
+  v.strictObject({ type: v.literal('newGame') }),
+]);
+export type Command = v.InferOutput<typeof CommandSchema>;
+
+export const PhaseSchema = v.picklist(['idle', 'opening', 'reveal', 'closing', 'finale']);
+export type Phase = v.InferOutput<typeof PhaseSchema>;
+
+export const SnapshotSchema = v.strictObject({
+  /** what the TV currently shows */
+  view: v.picklist(['setup', 'game']),
+  phase: PhaseSchema,
+  game: v.nullable(GameStateSchema),
+  /** door highlighted on the TV */
+  selected: v.nullable(DoorNumber),
+  /** door whose opening animation is running */
+  opening: v.nullable(DoorNumber),
+  /** number of columns of the calendar on the TV */
+  columns: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(LIMITS.maxDoors)),
+});
+export type Snapshot = v.InferOutput<typeof SnapshotSchema>;
+
+/** Sent by the TV page, relayed to all remotes. */
+export const DisplayMessageSchema = v.strictObject({
+  type: v.literal('state'),
+  snapshot: SnapshotSchema,
+});
+export type DisplayMessage = v.InferOutput<typeof DisplayMessageSchema>;
+
+/** Sent by the server itself. */
+export const ServerMessageSchema = v.variant('type', [
+  v.strictObject({ type: v.literal('configChanged') }),
+  v.strictObject({
+    type: v.literal('presence'),
+    displays: v.pipe(v.number(), v.integer(), v.minValue(0)),
+    remotes: v.pipe(v.number(), v.integer(), v.minValue(0)),
+  }),
+]);
+export type ServerMessage = v.InferOutput<typeof ServerMessageSchema>;
+
+export const RoleSchema = v.picklist(['display', 'remote']);
+export type Role = v.InferOutput<typeof RoleSchema>;
+
+/** Everything a remote can receive. */
+export const RemoteInboundSchema = v.union([DisplayMessageSchema, ServerMessageSchema]);
+/** Everything the TV page can receive. */
+export const DisplayInboundSchema = v.union([CommandSchema, ServerMessageSchema]);
+
+export function parse<const S extends v.GenericSchema>(
+  schema: S,
+  input: unknown,
+): v.InferOutput<S> | undefined {
+  const result = v.safeParse(schema, input);
+  return result.success ? result.output : undefined;
+}

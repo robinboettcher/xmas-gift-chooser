@@ -1,0 +1,123 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Lint, types, tests, build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Check commit messages
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.sha }}
+          DEFAULT_BRANCH: origin/${{ github.event.repository.default_branch }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            npx commitlint --from "$PR_BASE" --to "$PR_HEAD" --verbose
+          elif git cat-file -e "$PUSH_BEFORE^{commit}" 2>/dev/null; then
+            npx commitlint --from "$PUSH_BEFORE" --to "$PUSH_AFTER" --verbose
+          elif git merge-base --is-ancestor "$DEFAULT_BRANCH" "$PUSH_AFTER" 2>/dev/null \
+            && [ "$(git rev-parse "$DEFAULT_BRANCH")" != "$PUSH_AFTER" ]; then
+            # new branch: everything that is not on the default branch yet
+            npx commitlint --from "$DEFAULT_BRANCH" --to "$PUSH_AFTER" --verbose
+          else
+            # rewritten history: the previous commit is not known
+            npx commitlint --last --verbose
+          fi
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build image
+        run: docker build --tag xmas-gift-chooser:ci .
+      - name: Scan image with Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: xmas-gift-chooser:ci
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+      - name: Start the hardened container without network
+        run: |
+          # the app runs as user 1000 and must own its data folder
+          mkdir -p data && sudo chown 1000:1000 data
+          docker run --detach --name app --network none \
+            --read-only --cap-drop ALL --security-opt no-new-privileges:true \
+            --tmpfs /tmp --volume "$PWD/data:/app/data" \
+            xmas-gift-chooser:ci
+          for attempt in $(seq 1 30); do
+            status="$(docker inspect --format '{{.State.Health.Status}}' app)"
+            [ "$status" = "healthy" ] && break
+            sleep 1
+          done
+          docker logs app
+          test "$status" = "healthy"
+          test "$(docker exec app id -u)" != "0"
+      - name: Save a configuration and find it again after a restart
+        run: |
+          docker exec app node -e "
+            const base = 'http://127.0.0.1:8080';
+            const players = ['Person 1', 'Person 2'].map((name) => ({ name, gifts: 2, photos: [] }));
+            fetch(base + '/api/config', {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json', Origin: base },
+              body: JSON.stringify({ version: 1, players }),
+            }).then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1));
+          "
+          docker restart app
+          sleep 3
+          docker exec app node -e "
+            fetch('http://127.0.0.1:8080/api/config')
+              .then((r) => r.json())
+              .then((body) => process.exit(body.config.players.length === 2 ? 0 : 1), () => process.exit(1));
+          "
+
+  gitleaks:
+    name: Secret scan
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan the whole history with gitleaks
+        run: |
+          docker run --rm --volume "$PWD:/repo:ro" \
+            --env GIT_CONFIG_COUNT=1 \
+            --env GIT_CONFIG_KEY_0=safe.directory \
+            --env GIT_CONFIG_VALUE_0=/repo \
+            ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
+            git --redact --verbose /repo

@@ -1,0 +1,542 @@
+/**
+ * The remote page for phones and tablets. It shows the state the TV page
+ * sends and turns taps into commands. It stores nothing and decides nothing:
+ * the TV page checks every command itself.
+ */
+import { findDoor, isFinished } from '../../core/game';
+import type { Config, Door, GameState, Player } from '../../core/types';
+import { ApiError, getConfig } from '../../net/api';
+import { createLink, type Link, type LinkStatus } from '../../net/link';
+import type { Command, DisplayMessage, ServerMessage, Snapshot } from '../../shared/schema';
+import { avatar } from '../avatar';
+import { confirmDialog } from '../dialog';
+import { h, replace } from '../dom';
+import { icon } from '../icons';
+import { doorTone, remoteGrid } from '../layout';
+import { pinScreen } from '../pin';
+import { createSetup, type SetupView } from '../setup/setup';
+import { afterwardsText, statusLine } from '../text';
+
+type Panel = 'offline' | 'tv-setup' | 'calendar' | 'opening' | 'reveal' | 'finale';
+
+export class RemoteApp {
+  private config: Config | null = null;
+  private snapshot: Snapshot | null = null;
+  private displays = 0;
+  private linkStatus: LinkStatus = 'connecting';
+  private view: 'loading' | 'pin' | 'setup' | 'main' = 'loading';
+  private setup: SetupView | null = null;
+  private firstRun = false;
+  /** door tapped here, shown at once without waiting for the TV */
+  private selected: number | null = null;
+  private panel: Panel | null = null;
+  private readonly link: Link<'remote'>;
+
+  private readonly connection = h('p', { class: 'r-connection', role: 'status' });
+  private readonly menuButton: HTMLButtonElement;
+  private readonly menu = h('div', { class: 'r-menu', hidden: true, role: 'menu' });
+  private readonly status = h('h1', { class: 'r-status', 'aria-live': 'polite' });
+  private readonly body = h('main', { class: 'r-body' });
+  private readonly grid = h('div', {
+    class: 'r-calendar',
+    role: 'group',
+    'aria-label': 'Kalender',
+  });
+  private readonly actionButton = h('button', {
+    class: 'button button--primary button--action',
+    type: 'button',
+  });
+  private readonly action = h('footer', { class: 'r-action' }, this.actionButton);
+  private readonly main: HTMLElement;
+  private readonly doors = new Map<number, HTMLButtonElement>();
+  private doorOrder = '';
+  private actionCommand: (() => void) | null = null;
+
+  constructor(private readonly root: HTMLElement) {
+    this.menuButton = h(
+      'button',
+      {
+        class: 'r-menu-button',
+        type: 'button',
+        'aria-label': 'Menü',
+        'aria-haspopup': 'menu',
+        'aria-expanded': 'false',
+      },
+      icon('more'),
+    );
+    this.menuButton.addEventListener('click', () => this.toggleMenu());
+    this.main = h(
+      'div',
+      { class: 'remote' },
+      h('header', { class: 'r-bar' }, this.connection, this.menuButton, this.menu),
+      this.body,
+      this.action,
+    );
+    this.buildMenu();
+
+    this.actionButton.addEventListener('click', () => this.actionCommand?.());
+    this.grid.addEventListener('click', (event) => {
+      const door = (event.target as HTMLElement).closest<HTMLButtonElement>('.rdoor');
+      if (door && !door.disabled) this.choose(Number(door.dataset.number));
+    });
+
+    // no context menu on long press, no text selection, see remote.css
+    document.addEventListener('contextmenu', (event) => event.preventDefault());
+    document.addEventListener('pointerdown', (event) => {
+      if (
+        !this.menu.hidden &&
+        !this.menu.contains(event.target as Node) &&
+        event.target !== this.menuButton
+      ) {
+        this.toggleMenu(false);
+      }
+    });
+    window.addEventListener('resize', () => this.layout());
+    this.keepAwake();
+
+    this.link = createLink('remote', {
+      onMessage: (message) => this.onMessage(message),
+      onStatus: (status) => {
+        this.linkStatus = status;
+        if (status === 'open') this.link.send({ type: 'hello' });
+        else this.displays = 0;
+        this.render();
+      },
+    });
+    // a phone that was locked asks for the current state when it wakes up
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') this.link.send({ type: 'hello' });
+    });
+
+    void this.loadConfig();
+  }
+
+  /* ---------- keep the screen on ---------- */
+
+  private keepAwake(): void {
+    // Only available on https and localhost. The README explains the manual way.
+    const wakeLock = (navigator as Navigator & { wakeLock?: WakeLock }).wakeLock;
+    if (!wakeLock) return;
+    let sentinel: WakeLockSentinel | null = null;
+    const request = (): void => {
+      if (sentinel !== null || document.visibilityState !== 'visible') return;
+      wakeLock
+        .request('screen')
+        .then((lock) => {
+          sentinel = lock;
+          lock.addEventListener('release', () => (sentinel = null));
+        })
+        .catch(() => undefined);
+    };
+    document.addEventListener('pointerdown', request);
+    document.addEventListener('visibilitychange', request);
+  }
+
+  /* ---------- configuration ---------- */
+
+  private async loadConfig(): Promise<void> {
+    try {
+      const { config } = await getConfig();
+      this.applyConfig(config);
+    } catch (error) {
+      if (error instanceof ApiError && error.pinRequired) this.showPin();
+      else window.setTimeout(() => void this.loadConfig(), 1500);
+    }
+  }
+
+  private showPin(): void {
+    this.view = 'pin';
+    this.setup?.destroy();
+    this.setup = null;
+    replace(
+      this.root,
+      pinScreen(() => {
+        this.link.retry();
+        void this.loadConfig();
+      }),
+    );
+  }
+
+  private applyConfig(next: Config | null): void {
+    this.config = next;
+    if (next === null) {
+      if (this.setup && !this.firstRun) this.closeSetup();
+      if (!this.setup) this.openSetup(true);
+      else if (!this.setup.isDirty()) this.setup.load(null);
+      return;
+    }
+    // a setup that was only open because nothing was configured follows along
+    if (this.setup && this.firstRun) this.closeSetup();
+    if (this.setup) {
+      if (!this.setup.isDirty()) this.setup.load(next);
+      return;
+    }
+    this.showMain();
+  }
+
+  private get players(): readonly Player[] {
+    return this.config?.players ?? [];
+  }
+
+  private get game(): GameState | null {
+    return this.snapshot?.game ?? null;
+  }
+
+  private openSetup(firstRun: boolean): void {
+    if (this.setup) return;
+    this.firstRun = firstRun;
+    this.view = 'setup';
+    this.setup = createSetup({
+      variant: 'remote',
+      config: this.config,
+      gameRunning: (this.game?.history.length ?? 0) > 0,
+      onSaved: (config) => {
+        this.closeSetup();
+        this.applyConfig(config);
+      },
+      onBack: () => {
+        this.closeSetup();
+        this.showMain();
+      },
+      onReset: () => {
+        this.closeSetup();
+        this.applyConfig(null);
+      },
+      onPinRequired: () => this.showPin(),
+    });
+    replace(this.root, this.setup.el);
+  }
+
+  private closeSetup(): void {
+    this.setup?.destroy();
+    this.setup = null;
+    this.firstRun = false;
+  }
+
+  private showMain(): void {
+    if (this.view !== 'main') {
+      this.view = 'main';
+      replace(this.root, this.main);
+    }
+    this.render();
+  }
+
+  /* ---------- messages ---------- */
+
+  private onMessage(message: DisplayMessage | ServerMessage): void {
+    if (message.type === 'state') {
+      this.snapshot = message.snapshot;
+      this.selected = message.snapshot.selected;
+      this.setup?.setGameRunning((this.game?.history.length ?? 0) > 0);
+      this.render();
+    } else if (message.type === 'presence') {
+      const appeared = this.displays === 0 && message.displays > 0;
+      this.displays = message.displays;
+      if (message.displays === 0) this.snapshot = null;
+      if (appeared) this.link.send({ type: 'hello' });
+      this.render();
+    } else if (!this.setup?.isBusy()) {
+      // our own setup reports back itself when its upload is done
+      void this.loadConfig();
+    }
+  }
+
+  private send(command: Command): void {
+    this.link.send(command);
+  }
+
+  private choose(door: number): void {
+    if (this.panel !== 'calendar') return;
+    this.selected = door;
+    this.send({ type: 'select', door });
+    this.renderCalendar();
+    this.renderAction();
+  }
+
+  /* ---------- menu ---------- */
+
+  private buildMenu(): void {
+    const item = (label: string, action: () => void): HTMLButtonElement => {
+      const button = h(
+        'button',
+        { class: 'r-menu__item', type: 'button', role: 'menuitem' },
+        label,
+      );
+      button.addEventListener('click', () => {
+        this.toggleMenu(false);
+        action();
+      });
+      return button;
+    };
+    this.menu.append(
+      item('Zufälliges Türchen', () => this.send({ type: 'random' })),
+      item('Rückgängig', () => this.send({ type: 'undo' })),
+      item('Mitspieler', () => this.openSetup(false)),
+      item('Neuer Kalender', () => void this.askNewGame()),
+    );
+  }
+
+  private toggleMenu(open = this.menu.hidden): void {
+    this.menu.hidden = !open;
+    this.menuButton.setAttribute('aria-expanded', String(open));
+  }
+
+  private async askNewGame(): Promise<void> {
+    const game = this.game;
+    if (game && game.history.length > 0 && !isFinished(game)) {
+      const ok = await confirmDialog({
+        title: 'Neuen Kalender starten?',
+        message: 'Alle geöffneten Türchen werden wieder geschlossen.',
+        confirm: 'Neuer Kalender',
+      });
+      if (!ok) return;
+    }
+    this.send({ type: 'newGame' });
+  }
+
+  /* ---------- rendering ---------- */
+
+  private currentPanel(): Panel {
+    const snapshot = this.snapshot;
+    if (this.linkStatus !== 'open' || this.displays === 0 || !snapshot) return 'offline';
+    if (snapshot.view === 'setup' || !snapshot.game) return 'tv-setup';
+    if (snapshot.phase === 'opening') return 'opening';
+    if (snapshot.phase === 'reveal') return 'reveal';
+    if (snapshot.phase === 'finale') return 'finale';
+    return 'calendar';
+  }
+
+  private render(): void {
+    if (this.view !== 'main') return;
+    this.renderConnection();
+    const panel = this.currentPanel();
+    const changed = panel !== this.panel;
+    this.panel = panel;
+    this.main.dataset.panel = panel;
+
+    if (panel === 'calendar') {
+      if (changed) replace(this.body, this.status, this.grid);
+      this.renderStatus();
+      this.renderCalendar();
+    } else if (panel === 'opening') {
+      replace(
+        this.body,
+        h(
+          'section',
+          { class: 'r-panel' },
+          h(
+            'div',
+            { class: 'r-pulse', 'aria-hidden': 'true' },
+            String(this.snapshot?.opening ?? ''),
+          ),
+          h(
+            'h1',
+            { class: 'r-panel__title' },
+            `Türchen ${this.snapshot?.opening ?? ''} geht auf …`,
+          ),
+          h('p', { class: 'r-panel__text' }, 'Schau zum Fernseher.'),
+        ),
+      );
+    } else if (panel === 'reveal') {
+      this.renderReveal();
+    } else if (panel === 'finale') {
+      replace(
+        this.body,
+        h(
+          'section',
+          { class: 'r-panel' },
+          h('h1', { class: 'r-panel__title r-panel__title--big' }, 'Frohe Weihnachten!'),
+          h('p', { class: 'r-panel__text' }, 'Alle Geschenke sind ausgepackt.'),
+        ),
+      );
+    } else if (panel === 'tv-setup') {
+      replace(
+        this.body,
+        h(
+          'section',
+          { class: 'r-panel' },
+          h('h1', { class: 'r-panel__title' }, 'Am Fernseher läuft die Einrichtung'),
+          h('p', { class: 'r-panel__text' }, 'Sobald der Kalender startet, geht es hier weiter.'),
+        ),
+      );
+    } else {
+      const connecting = this.linkStatus !== 'open';
+      replace(
+        this.body,
+        h(
+          'section',
+          { class: 'r-panel' },
+          h(
+            'h1',
+            { class: 'r-panel__title' },
+            connecting ? 'Verbindung wird aufgebaut …' : 'Der Fernseher ist nicht verbunden',
+          ),
+          h(
+            'p',
+            { class: 'r-panel__text' },
+            connecting
+              ? 'Ist das Gerät im selben WLAN wie der Laptop?'
+              : 'Öffne am Laptop die Seite der Auslosung. Dann geht es hier von selbst weiter.',
+          ),
+        ),
+      );
+    }
+    this.renderAction();
+  }
+
+  private renderConnection(): void {
+    const state =
+      this.linkStatus !== 'open' ? 'connecting' : this.displays === 0 ? 'no-tv' : 'connected';
+    this.connection.dataset.state = state;
+    this.connection.textContent =
+      state === 'connected'
+        ? 'Verbunden'
+        : state === 'no-tv'
+          ? 'Fernseher nicht verbunden'
+          : 'Verbinde …';
+  }
+
+  private renderStatus(): void {
+    const game = this.game;
+    if (!game) return;
+    const line = statusLine(game, this.players, null);
+    replace(
+      this.status,
+      line.before,
+      line.strong === '' ? null : h('strong', { class: 'status__name' }, line.strong),
+      line.after,
+    );
+  }
+
+  private renderCalendar(): void {
+    const game = this.game;
+    if (!game) return;
+    const order = game.doors.map((door) => door.number).join(',');
+    if (order !== this.doorOrder) {
+      // a new calendar: build the doors once, in the order of the TV
+      this.doorOrder = order;
+      this.doors.clear();
+      const fragment = document.createDocumentFragment();
+      for (const door of game.doors) {
+        const el = h('button', {
+          class: `rdoor rdoor--${doorTone(door.number)}`,
+          type: 'button',
+          dataset: { number: door.number },
+        });
+        this.doors.set(door.number, el);
+        fragment.append(el);
+      }
+      this.grid.replaceChildren(fragment);
+    }
+    this.layout();
+    const locked = this.snapshot?.phase !== 'idle';
+    for (const door of game.doors) this.renderDoor(door, locked);
+  }
+
+  private renderDoor(door: Door, locked: boolean): void {
+    const el = this.doors.get(door.number);
+    if (!el) return;
+    const open = door.openedBy !== undefined;
+    const player = this.players.find((p) => p.id === door.openedBy);
+    const photo =
+      door.photo !== undefined && player?.photos.includes(door.photo)
+        ? door.photo
+        : player?.photos[0];
+    const signature = open
+      ? `open:${door.openedBy}:${photo ?? ''}:${player?.name ?? ''}`
+      : 'closed';
+    if (el.dataset.signature !== signature) {
+      el.dataset.signature = signature;
+      if (open) {
+        const index = this.players.findIndex((p) => p.id === door.openedBy);
+        replace(
+          el,
+          avatar(player?.name ?? '', Math.max(0, index), photo, 'avatar--rdoor'),
+          h('span', { class: 'rdoor__name' }, player?.name ?? ''),
+        );
+        el.setAttribute('aria-label', `Türchen ${door.number}, geöffnet: ${player?.name ?? ''}`);
+      } else {
+        replace(el, h('span', { class: 'rdoor__number' }, String(door.number)));
+        el.setAttribute('aria-label', `Türchen ${door.number}`);
+      }
+      el.classList.toggle('is-open', open);
+    }
+    el.disabled = open || locked;
+    const isSelected = !open && door.number === this.selected;
+    el.classList.toggle('is-selected', isSelected);
+    el.setAttribute('aria-pressed', String(isSelected));
+  }
+
+  private renderReveal(): void {
+    const game = this.game;
+    const number = game?.reveal;
+    if (!game || number === undefined) return;
+    const door = findDoor(game, number);
+    const index = this.players.findIndex((p) => p.id === door?.openedBy);
+    const player = this.players[index];
+    const photo =
+      door?.photo !== undefined && player?.photos.includes(door.photo)
+        ? door.photo
+        : player?.photos[0];
+    replace(
+      this.body,
+      h(
+        'section',
+        { class: 'r-panel r-panel--reveal' },
+        h('p', { class: 'r-panel__eyebrow' }, `Türchen ${number}`),
+        avatar(player?.name ?? '', Math.max(0, index), photo, 'avatar--remote-hero'),
+        h('h1', { class: 'r-panel__name' }, player?.name ?? ''),
+        h('p', { class: 'r-panel__text' }, 'darf ein Geschenk auspacken'),
+        h('p', { class: 'r-panel__note' }, afterwardsText(game, this.players, number)),
+      ),
+    );
+  }
+
+  /** The large button at the bottom edge, always within reach of the thumb. */
+  private renderAction(): void {
+    const game = this.game;
+    let label = '';
+    this.actionCommand = null;
+    if (this.panel === 'calendar' && game) {
+      const idle = this.snapshot?.phase === 'idle';
+      if (idle && this.selected !== null && findDoor(game, this.selected)?.openedBy === undefined) {
+        const door = this.selected;
+        label = `Türchen ${door} öffnen`;
+        this.actionCommand = () => this.send({ type: 'open', door });
+      } else if (idle && isFinished(game)) {
+        label = 'Neuer Kalender';
+        this.actionCommand = () => void this.askNewGame();
+      }
+    } else if (this.panel === 'reveal') {
+      label = 'Weiter';
+      this.actionCommand = () => this.send({ type: 'next' });
+    } else if (this.panel === 'finale') {
+      label = 'Kalender ansehen';
+      this.actionCommand = () => this.send({ type: 'next' });
+    } else if (this.panel === 'tv-setup') {
+      label = 'Mitspieler bearbeiten';
+      this.actionCommand = () => this.openSetup(false);
+    }
+    if (label !== '') this.actionButton.textContent = label;
+    this.action.classList.toggle('is-visible', label !== '');
+    this.actionButton.disabled = label === '';
+  }
+
+  /** Columns and door size for this screen, recalculated when the device is turned. */
+  private layout(): void {
+    const count = this.doors.size;
+    if (count === 0 || this.view !== 'main') return;
+    const style = getComputedStyle(this.grid);
+    const gap = parseFloat(style.columnGap) || 8;
+    const bodyStyle = getComputedStyle(this.body);
+    const width =
+      this.body.clientWidth -
+      parseFloat(bodyStyle.paddingLeft) -
+      parseFloat(bodyStyle.paddingRight);
+    const height =
+      window.innerHeight - this.grid.getBoundingClientRect().top - this.action.offsetHeight;
+    const fit = remoteGrid(count, width, Math.max(0, height), this.snapshot?.columns ?? 6, gap);
+    this.grid.style.setProperty('--columns', String(fit.columns));
+    this.grid.style.setProperty('--door', `${fit.size}px`);
+  }
+}

@@ -1,0 +1,3 @@
+#!/bin/sh
+# Rejects commit messages that do not follow Conventional Commits.
+npx --no -- commitlint --edit "$1"
