@@ -187,7 +187,7 @@ body {
   font-weight: var(--font-display-weight);
   font-size: 1.5em;
   line-height: 1.15;
-  letter-spacing: -0.015em;
+  letter-spacing: var(--font-display-tracking);
 }
 
 .dialog__text {
@@ -310,7 +310,7 @@ body {
   font-weight: var(--font-display-weight);
   font-size: 2em;
   line-height: 1.1;
-  letter-spacing: -0.02em;
+  letter-spacing: var(--font-display-tracking);
 }
 
 .pin__text {

@@ -34,7 +34,7 @@
   font-weight: var(--font-display-weight);
   font-size: 4rem; /* 64px at 1080p */
   line-height: 1.2;
-  letter-spacing: -0.018em; /* large type wants tighter tracking */
+  letter-spacing: var(--font-display-tracking);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -678,7 +678,7 @@
   font-weight: var(--font-display-weight);
   font-size: 10rem; /* 160px at 1080p */
   line-height: 1;
-  letter-spacing: -0.028em;
+  letter-spacing: var(--font-display-tracking);
 }
 
 .reveal__word {
@@ -740,7 +740,7 @@
   font-weight: var(--font-display-weight);
   font-size: 11rem;
   line-height: 1;
-  letter-spacing: -0.03em;
+  letter-spacing: var(--font-display-tracking);
 }
 
 .finale__word {

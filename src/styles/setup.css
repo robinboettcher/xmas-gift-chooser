@@ -33,7 +33,7 @@
   font-weight: var(--font-display-weight);
   font-size: 2.2em;
   line-height: 1.08;
-  letter-spacing: -0.02em;
+  letter-spacing: var(--font-display-tracking);
 }
 
 .setup__lead {
