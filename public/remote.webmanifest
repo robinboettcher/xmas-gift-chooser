@@ -1,0 +1,13 @@
+{
+  "name": "Türchen-Fernbedienung",
+  "short_name": "Türchen",
+  "lang": "de",
+  "start_url": "/remote",
+  "display": "standalone",
+  "background_color": "#0f1a33",
+  "theme_color": "#0f1a33",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}

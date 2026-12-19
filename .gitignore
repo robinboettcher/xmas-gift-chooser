@@ -1,0 +1,21 @@
+node_modules/
+dist/
+build/
+coverage/
+
+# Runtime data: configuration and photos of the people playing. Never commit.
+data/
+
+# Local secrets and settings
+.env
+.env.*
+!.env.example
+
+# Local reference prototype, not part of the project
+prototype/
+
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
