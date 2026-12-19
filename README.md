@@ -203,5 +203,5 @@ Commit messages follow [Conventional Commits](https://www.conventionalcommits.or
 Bundled third-party work:
 
 - [GSAP](https://gsap.com/) drives the animations. It is free to use under the [GSAP standard license](https://gsap.com/standard-license), which is not an open source license. Read it before you reuse the bundled code elsewhere.
-- The typefaces [Gloock](https://fonts.google.com/specimen/Gloock) (door numbers and initials), [Fraunces](https://fonts.google.com/specimen/Fraunces) (headlines and names) and [Figtree](https://fonts.google.com/specimen/Figtree) (everything else) are bundled through [Fontsource](https://fontsource.org/) under the SIL Open Font License 1.1.
+- The typefaces [Gloock](https://fonts.google.com/specimen/Gloock) (door numbers and initials), [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/) (headlines and names, chosen for readers with low vision) and [Figtree](https://fonts.google.com/specimen/Figtree) (everything else) are bundled through [Fontsource](https://fontsource.org/) under the SIL Open Font License 1.1.
 - All sounds are generated in the browser. The app ships no audio files.
