@@ -18,7 +18,12 @@
   --danger: #ff8f8f; /* error text on night, 7:1 */
   --gold-glow: rgb(224 169 59 / 0.55);
 
-  --font-display: 'Gloock', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  /* headlines, status line and names */
+  --font-display: 'Fraunces Variable', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  /* Fraunces is a variable font: one weight for every headline and name */
+  --font-display-weight: 600;
+  /* what is printed on the doors: numbers and initials. Gloock has a single weight. */
+  --font-door: 'Gloock', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
   --font-text: 'Figtree Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
   /* radii grow with the size of the surface */

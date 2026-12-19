@@ -147,8 +147,8 @@ html.remote {
 .r-status {
   margin-bottom: 1rem;
   font-family: var(--font-display);
+  font-weight: var(--font-display-weight);
   font-size: clamp(1.5rem, 5.6vw, 2.5rem);
-  font-weight: 400;
   line-height: 1.15;
   letter-spacing: -0.015em;
   text-wrap: balance;
@@ -156,7 +156,7 @@ html.remote {
 
 .status__name {
   color: var(--gold);
-  font-weight: 400;
+  font-weight: inherit;
 }
 
 /* ---------- calendar: same order, colours and numbers as on the TV ---------- */
@@ -217,7 +217,8 @@ html.remote {
 }
 
 .rdoor__number {
-  font-family: var(--font-display);
+  font-family: var(--font-door);
+  font-weight: 400;
   font-size: calc(var(--door) * 0.45);
   line-height: 1;
   letter-spacing: -0.03em;
@@ -319,8 +320,8 @@ html.remote {
 
 .r-panel__title {
   font-family: var(--font-display);
+  font-weight: var(--font-display-weight);
   font-size: clamp(1.75rem, 7vw, 2.75rem);
-  font-weight: 400;
   line-height: 1.1;
   letter-spacing: -0.02em;
   text-wrap: balance;
@@ -352,8 +353,8 @@ html.remote {
 .r-panel__name {
   max-width: 100%;
   font-family: var(--font-display);
+  font-weight: var(--font-display-weight);
   font-size: clamp(2.75rem, 14vw, 5.5rem);
-  font-weight: 400;
   line-height: 1;
   letter-spacing: -0.028em;
   overflow-wrap: anywhere;
@@ -378,7 +379,8 @@ html.remote {
   background: var(--gold);
   box-shadow: 0 0 2.5rem var(--gold-glow);
   color: var(--ink);
-  font-family: var(--font-display);
+  font-family: var(--font-door);
+  font-weight: 400;
   font-size: 2.75rem;
   animation: r-pulse 1.4s ease-in-out infinite;
 }
