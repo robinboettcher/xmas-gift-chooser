@@ -67,6 +67,8 @@ jobs:
           exit-code: '1'
       - name: Start the hardened container without network
         run: |
+          # the app runs as user 1000 and must own its data folder
+          mkdir -p data && sudo chown 1000:1000 data
           docker run --detach --name app --network none \
             --read-only --cap-drop ALL --security-opt no-new-privileges:true \
             --tmpfs /tmp --volume "$PWD/data:/app/data" \
@@ -79,6 +81,24 @@ jobs:
           docker logs app
           test "$status" = "healthy"
           test "$(docker exec app id -u)" != "0"
+      - name: Save a configuration and find it again after a restart
+        run: |
+          docker exec app node -e "
+            const base = 'http://127.0.0.1:8080';
+            const players = ['Person 1', 'Person 2'].map((name) => ({ name, gifts: 2, photos: [] }));
+            fetch(base + '/api/config', {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json', Origin: base },
+              body: JSON.stringify({ version: 1, players }),
+            }).then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1));
+          "
+          docker restart app
+          sleep 3
+          docker exec app node -e "
+            fetch('http://127.0.0.1:8080/api/config')
+              .then((r) => r.json())
+              .then((body) => process.exit(body.config.players.length === 2 ? 0 : 1), () => process.exit(1));
+          "
 
   gitleaks:
     name: Secret scan
