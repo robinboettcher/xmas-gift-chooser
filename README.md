@@ -1,5 +1,8 @@
 # xmas-gift-chooser
 
+[![CI](https://github.com/robinboettcher/xmas-gift-chooser/actions/workflows/ci.yml/badge.svg)](https://github.com/robinboettcher/xmas-gift-chooser/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 An advent calendar for Christmas Eve that decides who unwraps the next present: every gift is a door on the TV, and opening a door reveals a name. It runs on a laptop next to the TV, is controlled from any phone or tablet in the room, and works without internet.
 
 ![The calendar on the TV with a few doors already open](docs/screenshot-calendar.jpg)
@@ -8,7 +11,9 @@ An advent calendar for Christmas Eve that decides who unwraps the next present: 
 | :--------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------: |
 | ![A door has opened and shows who is next](docs/screenshot-reveal.jpg) | <img src="docs/screenshot-remote.png" alt="The remote control page on a phone" width="260"> |
 
-The app speaks German and English. It starts in the language of the browser, and a switch changes it for all devices at once. The screenshots show the German interface with the built-in sample data.
+The app speaks English and German. It starts in the language of the browser, and a switch changes it for all devices at once. The screenshots show the built-in sample data.
+
+**Contents:** [Features](#features) · [Requirements](#requirements) · [Quick start](#quick-start) · [Configuration](#configuration) · [How to play](#how-to-play) · [Tips for the evening](#tips-for-the-evening) · [Troubleshooting](#troubleshooting) · [Security and privacy](#security-and-privacy) · [Updating and resetting](#updating-and-resetting) · [Development](#development) · [License](#license)
 
 ## Features
 
@@ -33,28 +38,49 @@ The app speaks German and English. It starts in the language of the browser, and
 
 ## Quick start
 
-1. Get the files, either with Git or as a ZIP file (**Code → Download ZIP** on GitHub, then unpack it):
+1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and start it.
+2. Get the files, either with Git or as a ZIP file (**Code → Download ZIP** on GitHub, then unpack it; the folder is then called `xmas-gift-chooser-main`):
 
    ```sh
    git clone https://github.com/robinboettcher/xmas-gift-chooser.git
    cd xmas-gift-chooser
    ```
 
-2. Start the app in that folder. The first start downloads the ready-made image, which takes a minute or two.
+3. Open a terminal in that folder (Windows 11: right-click the folder → **Open in Terminal**) and start the app. The first start downloads the ready-made image, which takes a minute or two.
 
    ```sh
    docker compose up -d
    ```
 
-3. On the laptop, open <http://localhost:8080> and switch to full screen (press `F`).
-4. Connect a phone or tablet: enter the address of the laptop in the box on the page (see [Finding the address of the laptop](#finding-the-address-of-the-laptop)) and scan the QR code that appears.
-5. Enter the people, the number of gifts for each of them and, if you like, photos. Then press **Start calendar** (German: **Kalender starten**).
+   Linux only: the app runs as user 1000 and needs to own its data folder. Run this once before the first start:
 
-Linux only: the app runs as user 1000 and needs to own its data folder. Before the first start run
+   ```sh
+   mkdir -p data && sudo chown 1000:1000 data
+   ```
+
+4. On the laptop, open <http://localhost:8080> and switch to full screen (press `F`).
+5. Connect a phone or tablet: enter the address of the laptop in the box on the page (see [Finding the address of the laptop](#finding-the-address-of-the-laptop)) and scan the QR code that appears.
+6. Enter the people, the number of gifts for each of them and, if you like, photos. Then press **Start calendar** (German: **Kalender starten**).
+
+To try it first, press **Load sample data** on the empty setup page. When the evening is over, `docker compose down` stops the app; your people and photos stay in the folder `data`.
+
+<details>
+<summary>Just want a quick look? One command, nothing to download by hand</summary>
 
 ```sh
-mkdir -p data && sudo chown 1000:1000 data
+docker run -d --name xmas-gift-chooser -p 8080:8080 -v xmas-gift-chooser-data:/app/data --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true ghcr.io/robinboettcher/xmas-gift-chooser:latest
 ```
+
+Then open <http://localhost:8080>. People and photos are kept in the Docker volume `xmas-gift-chooser-data`. Settings from the [Configuration](#configuration) section are passed with `-e`, for example `-e PUBLIC_HOST=192.168.0.42`. To remove everything again:
+
+```sh
+docker rm -f xmas-gift-chooser
+docker volume rm xmas-gift-chooser-data
+```
+
+The rest of this page describes the start with `docker compose`.
+
+</details>
 
 ### Finding the address of the laptop
 
