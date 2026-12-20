@@ -11,9 +11,9 @@ An advent calendar for Christmas Eve that decides who unwraps the next present: 
 | :--------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------: |
 | ![A door has opened and shows who is next](docs/screenshot-reveal.jpg) | <img src="docs/screenshot-remote.png" alt="The remote control page on a phone" width="260"> |
 
-The app speaks English and German. It starts in the language of the browser, and a switch changes it for all devices at once. The screenshots show the built-in sample data.
+The app speaks English and German. The screenshots show the built-in sample data.
 
-**Contents:** [Features](#features) · [Requirements](#requirements) · [Quick start](#quick-start) · [Configuration](#configuration) · [How to play](#how-to-play) · [Tips for the evening](#tips-for-the-evening) · [Troubleshooting](#troubleshooting) · [Security and privacy](#security-and-privacy) · [Updating and resetting](#updating-and-resetting) · [Development](#development) · [License](#license)
+**Contents:** [Features](#features) · [Requirements](#requirements) · [Quick start](#quick-start) · [Configuration](#configuration) · [How to play](#how-to-play) · [Tips for the evening](#tips-for-the-evening) · [Troubleshooting](#troubleshooting) · [Security and privacy](#security-and-privacy) · [Development](#development) · [License](#license)
 
 ## Features
 
@@ -38,7 +38,32 @@ The app speaks English and German. It starts in the language of the browser, and
 
 ## Quick start
 
-Start the app in one of two ways, then continue with the [first steps](#first-steps).
+### The image
+
+The app comes as a ready-made image. Nothing has to be built, and apart from Docker nothing has to be installed.
+
+```text
+ghcr.io/robinboettcher/xmas-gift-chooser:latest
+```
+
+- **Public.** The image lives in the GitHub Container Registry. No account and no `docker login` are needed.
+- **For most machines.** The CI of this repository builds it from `main` for Intel/AMD machines (`amd64`) and for ARM machines such as Macs with Apple silicon or a Raspberry Pi (`arm64`), after all tests and scans have passed. Docker picks the right one by itself.
+- **Downloaded once.** The first start fetches about 90 MB. After that the app starts without internet.
+
+Two things have to be there before the first start:
+
+1. **Docker.** Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and start it. It is ready when `docker version` in a terminal lists a client and a server.
+2. **The file `compose.yaml`**, if you start with Compose. It tells Docker which image to fetch, which port to open and where to keep your people and photos. You get it with the rest of this repository (step 2 below); the single file in an empty folder is enough too.
+
+Then one command, run in the folder with `compose.yaml`, fetches the image and starts the app:
+
+```sh
+docker compose up -d
+```
+
+It reads `compose.yaml`, downloads the image if it is not on the machine yet, creates the container `xmas-gift-chooser` and starts it in the background (`-d`). The app answers at <http://localhost:8080> a few seconds later, and `docker compose ps` shows `healthy` after about half a minute.
+
+The same steps in detail follow under [With Docker Compose](#with-docker-compose). To start without `compose.yaml`, one longer command does the same: [Without Compose](#without-compose). After either, continue with the [first steps](#first-steps).
 
 ### With Docker Compose
 
@@ -63,6 +88,8 @@ Start the app in one of two ways, then continue with the [first steps](#first-st
    ```
 
 When the evening is over, `docker compose down` stops the app; your people and photos stay in the folder `data`.
+
+If the image cannot be downloaded, Compose builds it from the source code instead. `docker compose up -d --build` always builds it yourself.
 
 ### Without Compose
 
@@ -90,7 +117,7 @@ podman run -d --name xmas-gift-chooser -p 8080:8080 -v xmas-gift-chooser-data:/a
 2. Connect a phone or tablet: enter the address of the laptop in the box on the page (see [Finding the address of the laptop](#finding-the-address-of-the-laptop)) and scan the QR code that appears.
 3. Enter the people, the number of gifts for each of them and, if you like, photos. Then press **Start calendar** (German: **Kalender starten**).
 
-To try it first, press **Load sample data** on the empty setup page.
+To try it first, press **Load sample data** (**Beispieldaten laden**) on the empty setup page. It fills in six sample people.
 
 ### Finding the address of the laptop
 
@@ -116,15 +143,7 @@ mkdir -p data && podman unshare chown 1000:1000 data
 
 Tested with Podman 4.9 on Linux, with and without root.
 
-On Windows, Podman needs one extra step before phones can reach the app. It is described under [Troubleshooting](#troubleshooting).
-
-### The image
-
-`docker compose up -d` uses the image `ghcr.io/robinboettcher/xmas-gift-chooser:latest`. The CI of this repository builds it from `main` for Intel/AMD machines (`amd64`) and for ARM machines such as Macs with Apple silicon or a Raspberry Pi (`arm64`), after all tests and scans have passed. If the image cannot be downloaded, Compose builds it from the source code instead. To always build it yourself:
-
-```sh
-docker compose up -d --build
-```
+On Windows, Podman needs one extra step before phones can reach the app: [Podman on Windows](docs/podman-on-windows.md).
 
 ## Configuration
 
@@ -181,7 +200,7 @@ If the Wi-Fi gives up, the laptop is enough:
 - Laptop: switch off sleep and the screen saver and plug in the charger.
 - Sound: browsers stay silent until the page was clicked or a key was pressed once. Click anywhere on the TV page after opening it. A gold dot on the speaker symbol means the page still waits for that click.
 - Set the TV to a picture mode without overscan ("Just Scan", "1:1" or "PC") if the edges look cut off.
-- Do a test round a day before. **Load sample data** (**Beispieldaten laden**) on the empty setup page fills in six sample people.
+- Do a test round a day before, with the sample data if you like.
 
 ## Troubleshooting
 
@@ -189,33 +208,8 @@ If the Wi-Fi gives up, the laptop is enough:
 
 - Phone and laptop must be in the same network. Guest Wi-Fi often isolates devices from each other; use the normal Wi-Fi.
 - Windows asks on the first start whether Docker may accept connections. Allow it for private networks. If you missed the question: Windows Security → Firewall & network protection → Allow an app through firewall → Docker Desktop, "Private" ticked. The network itself must be set to "Private" as well: Settings → Network & internet → Wi-Fi → properties of your network → **Private network**. Windows often files a new Wi-Fi as "Public" and then blocks all visitors.
-- With Podman on Windows, see the next entry.
+- Podman on Windows hands the app only to `localhost`, so the page opens on the laptop but not on the phone. Two commands fix that: [Podman on Windows](docs/podman-on-windows.md).
 - Check the address: it is the IPv4 address of the laptop, followed by `:8080/remote`.
-
-**Podman on Windows: the page opens with `localhost`, but not with the address of the laptop.** Podman on Windows hands the app only to `localhost`. Windows has to pass visitors on from the address of the laptop, and the firewall has to let them in. Open PowerShell as administrator and run these two lines once, with the address of your laptop instead of `192.168.0.42`:
-
-```powershell
-netsh interface portproxy add v4tov4 listenport=8080 listenaddress=192.168.0.42 connectport=8080 connectaddress=127.0.0.1
-New-NetFirewallRule -DisplayName "xmas-gift-chooser" -Direction Inbound -Protocol TCP -LocalPort 8080 -Action Allow -Profile Private
-```
-
-The firewall rule only counts in networks that Windows treats as private. `Get-NetConnectionProfile` shows the category of your Wi-Fi. If it says `Public`, change it, with the name from the line `InterfaceAlias` instead of `Wi-Fi`:
-
-```powershell
-Set-NetConnectionProfile -InterfaceAlias "Wi-Fi" -NetworkCategory Private
-```
-
-Now the page opens on the laptop with its address, and on the phones too. If the router gives the laptop a new address later, run the first line again with the new address.
-
-All of this stays in place after the party, also across restarts. While the app is stopped nobody can reach anything, so you may leave it for next year. To tidy up, remove both entries again, and set the Wi-Fi back to `Public` if you changed it:
-
-```powershell
-netsh interface portproxy delete v4tov4 listenport=8080 listenaddress=192.168.0.42
-Remove-NetFirewallRule -DisplayName "xmas-gift-chooser"
-Set-NetConnectionProfile -InterfaceAlias "Wi-Fi" -NetworkCategory Public
-```
-
-This was confirmed on one Windows notebook with Podman on WSL. Docker Desktop does not need the first line.
 
 **The QR code shows `localhost`.** The phone would look for the app on itself. Enter the address of the laptop under the phone symbol, or set `PUBLIC_HOST`.
 
@@ -238,31 +232,6 @@ This was confirmed on one Windows notebook with Podman on WSL. Docker Desktop do
 - The container runs without root, with a read-only file system and without Linux capabilities.
 
 Details and how to report a problem: [SECURITY.md](SECURITY.md).
-
-## Updating and resetting
-
-Update to the latest version:
-
-```sh
-git pull
-docker compose pull
-docker compose up -d
-```
-
-Stop the app:
-
-```sh
-docker compose down
-```
-
-Started [without Compose](#without-compose)? Download the new image, remove the old container and run the start command from the quick start again. The volume keeps your people and photos. With Podman, write `podman` instead of `docker`.
-
-```sh
-docker pull ghcr.io/robinboettcher/xmas-gift-chooser:latest
-docker rm -f xmas-gift-chooser
-```
-
-Start from scratch: use **Reset everything** (**Alles zurücksetzen**) on the setup page, or stop the app and delete the folder `data` (without Compose: `docker rm -f xmas-gift-chooser` and `docker volume rm xmas-gift-chooser-data`). The button keeps the chosen language, deleting the data does not.
 
 ## Development
 
