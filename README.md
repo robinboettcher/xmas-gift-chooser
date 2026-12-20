@@ -31,14 +31,14 @@ The app speaks English and German. It starts in the language of the browser, and
 
 ## Requirements
 
-- A laptop or PC with [Docker Desktop](https://www.docker.com/products/docker-desktop/) (or Docker Engine with the Compose plugin), connected to the TV, for example with an HDMI cable
+- A laptop or PC with [Docker Desktop](https://www.docker.com/products/docker-desktop/) (or Docker Engine with the Compose plugin, or [Podman](https://podman.io/)), connected to the TV, for example with an HDMI cable
 - A current browser on that laptop (Chrome, Edge, Firefox or Safari)
 - A phone or tablet in the same Wi-Fi as the laptop
 - Internet access once, to download the app. The evening itself works offline.
 
 ## Quick start
 
-1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and start it.
+1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and start it. Podman works as well, see [Podman instead of Docker](#podman-instead-of-docker).
 2. Get the files, either with Git or as a ZIP file (**Code → Download ZIP** on GitHub, then unpack it; the folder is then called `xmas-gift-chooser-main`):
 
    ```sh
@@ -91,6 +91,18 @@ Phones cannot reach `localhost`, they need the address of the laptop in your hom
 - Linux: `ip -4 addr`.
 
 Type it into the address box on the setup page or under the phone symbol. To keep it for good, set `PUBLIC_HOST` (next section).
+
+### Podman instead of Docker
+
+Everything on this page also works with [Podman](https://podman.io/): write `podman` instead of `docker`, for example `podman compose up -d`. `podman compose` needs a Compose provider such as `podman-compose`; the single `podman run` command from the quick start needs nothing else.
+
+On Linux, Podman usually runs without root. The data folder is then handed to the app in Podman's own way, instead of the `sudo chown` from the quick start:
+
+```sh
+mkdir -p data && podman unshare chown 1000:1000 data
+```
+
+Tested with Podman 4.9 on Linux, with and without root.
 
 ### The image
 
@@ -173,7 +185,7 @@ If the Wi-Fi gives up, the laptop is enough:
 
 **The remote says "The TV is not connected" ("Der Fernseher ist nicht verbunden").** The TV page is closed or the laptop is asleep. Open <http://localhost:8080> on the laptop again; the game continues where it stopped.
 
-**The container keeps restarting on Linux.** `docker compose logs` then says that the data folder is not writable. Run `sudo chown -R 1000:1000 data`.
+**The container keeps restarting on Linux.** `docker compose logs` then says that the data folder is not writable. Run `sudo chown -R 1000:1000 data` (rootless Podman: `podman unshare chown -R 1000:1000 data`).
 
 **Port 8080 is already in use.** Set `PORT` in `.env` to a free port.
 
