@@ -38,7 +38,11 @@ The app speaks English and German. It starts in the language of the browser, and
 
 ## Quick start
 
-1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and start it. Podman works as well, see [Podman instead of Docker](#podman-instead-of-docker).
+Start the app in one of two ways, then continue with the [first steps](#first-steps).
+
+### With Docker Compose
+
+1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and start it.
 2. Get the files, either with Git or as a ZIP file (**Code → Download ZIP** on GitHub, then unpack it; the folder is then called `xmas-gift-chooser-main`):
 
    ```sh
@@ -58,29 +62,35 @@ The app speaks English and German. It starts in the language of the browser, and
    mkdir -p data && sudo chown 1000:1000 data
    ```
 
-4. On the laptop, open <http://localhost:8080> and switch to full screen (press `F`).
-5. Connect a phone or tablet: enter the address of the laptop in the box on the page (see [Finding the address of the laptop](#finding-the-address-of-the-laptop)) and scan the QR code that appears.
-6. Enter the people, the number of gifts for each of them and, if you like, photos. Then press **Start calendar** (German: **Kalender starten**).
+When the evening is over, `docker compose down` stops the app; your people and photos stay in the folder `data`.
 
-To try it first, press **Load sample data** on the empty setup page. When the evening is over, `docker compose down` stops the app; your people and photos stay in the folder `data`.
+### Without Compose
 
-<details>
-<summary>Just want a quick look? One command, nothing to download by hand</summary>
+One command starts the app, with Docker or with [Podman](https://podman.io/). There is nothing to download by hand, and neither `docker compose` nor `podman compose` has to be installed.
 
-```sh
-docker run -d --name xmas-gift-chooser -p 8080:8080 -v xmas-gift-chooser-data:/app/data --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true ghcr.io/robinboettcher/xmas-gift-chooser:latest
-```
-
-Then open <http://localhost:8080>. People and photos are kept in the Docker volume `xmas-gift-chooser-data`. Settings from the [Configuration](#configuration) section are passed with `-e`, for example `-e PUBLIC_HOST=192.168.0.42`. To remove everything again:
+With Docker:
 
 ```sh
-docker rm -f xmas-gift-chooser
-docker volume rm xmas-gift-chooser-data
+docker run -d --name xmas-gift-chooser --restart unless-stopped -p 8080:8080 -v xmas-gift-chooser-data:/app/data --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true ghcr.io/robinboettcher/xmas-gift-chooser:latest
 ```
 
-The rest of this page describes the start with `docker compose`.
+With Podman:
 
-</details>
+```sh
+podman run -d --name xmas-gift-chooser -p 8080:8080 -v xmas-gift-chooser-data:/app/data --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true ghcr.io/robinboettcher/xmas-gift-chooser:latest
+```
+
+- People, photos and the chosen language are kept in the volume `xmas-gift-chooser-data`. No folder has to be prepared, also not on Linux.
+- Settings from the [Configuration](#configuration) section are passed with `-e` in front of the image name, for example `-e PUBLIC_HOST=192.168.0.42`.
+- `docker stop xmas-gift-chooser` stops the app and `docker start xmas-gift-chooser` starts it again (the same with `podman`).
+
+### First steps
+
+1. On the laptop, open <http://localhost:8080> and switch to full screen (press `F`).
+2. Connect a phone or tablet: enter the address of the laptop in the box on the page (see [Finding the address of the laptop](#finding-the-address-of-the-laptop)) and scan the QR code that appears.
+3. Enter the people, the number of gifts for each of them and, if you like, photos. Then press **Start calendar** (German: **Kalender starten**).
+
+To try it first, press **Load sample data** on the empty setup page.
 
 ### Finding the address of the laptop
 
@@ -94,9 +104,11 @@ Type it into the address box on the setup page or under the phone symbol. To kee
 
 ### Podman instead of Docker
 
-Everything on this page also works with [Podman](https://podman.io/): write `podman` instead of `docker`, for example `podman compose up -d`. `podman compose` needs a Compose provider such as `podman-compose`; the single `podman run` command from the quick start needs nothing else.
+Everything on this page also works with [Podman](https://podman.io/): write `podman` instead of `docker`.
 
-On Linux, Podman usually runs without root. The data folder is then handed to the app in Podman's own way, instead of the `sudo chown` from the quick start:
+`podman compose up -d` only works if a Compose provider such as `podman-compose` is installed. Without one, use the `podman run` command from [Without Compose](#without-compose); it needs nothing else.
+
+With `podman compose` on Linux, where Podman usually runs without root, the data folder is handed to the app in Podman's own way, instead of the `sudo chown` from the quick start:
 
 ```sh
 mkdir -p data && podman unshare chown 1000:1000 data
@@ -114,7 +126,7 @@ docker compose up -d --build
 
 ## Configuration
 
-Everything works without configuration. To change a default, copy `.env.example` to `.env`, edit it and run `docker compose up -d` again.
+Everything works without configuration. To change a default, copy `.env.example` to `.env`, edit it and run `docker compose up -d` again. Started [without Compose](#without-compose)? Then pass the variables with `-e` instead, and choose another port with the left number of `-p`, for example `-p 9000:8080`.
 
 ```sh
 cp .env.example .env
@@ -215,7 +227,14 @@ Stop the app:
 docker compose down
 ```
 
-Start from scratch: use **Reset everything** (**Alles zurücksetzen**) on the setup page, or stop the app and delete the folder `data`. The button keeps the chosen language, deleting the folder does not.
+Started [without Compose](#without-compose)? Download the new image, remove the old container and run the start command from the quick start again. The volume keeps your people and photos. With Podman, write `podman` instead of `docker`.
+
+```sh
+docker pull ghcr.io/robinboettcher/xmas-gift-chooser:latest
+docker rm -f xmas-gift-chooser
+```
+
+Start from scratch: use **Reset everything** (**Alles zurücksetzen**) on the setup page, or stop the app and delete the folder `data` (without Compose: `docker rm -f xmas-gift-chooser` and `docker volume rm xmas-gift-chooser-data`). The button keeps the chosen language, deleting the data does not.
 
 ## Development
 
