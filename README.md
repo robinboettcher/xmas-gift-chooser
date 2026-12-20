@@ -19,7 +19,7 @@ The app speaks English and German. It starts in the language of the browser, and
 
 - One door per gift. Behind each door waits a person, drawn at the moment the door opens.
 - Fair draw: everybody unwraps exactly as many gifts as were entered, and nobody is up twice in a row unless it cannot be avoided.
-- A small show for every door with light, particles and sound. Four variants take turns, the last door gets a longer moment, and a finale closes the evening.
+- A small show for every door with light, particles and sound. Four looks take turns, and the sounds change from door to door: knocking, the opening door and a short tune for the name, often the first notes of an old carol. The last door gets a longer moment, and a finale closes the evening.
 - Optional photos. With several photos per person, the calendar shows a different one each time.
 - Remote control in the browser of any phone or tablet (iOS and Android). Nothing to install, several devices at once.
 - Setup inside the app, on the laptop or on the phone. No files to edit.
@@ -278,4 +278,4 @@ Bundled third-party work:
 
 - [GSAP](https://gsap.com/) drives the animations. It is free to use under the [GSAP standard license](https://gsap.com/standard-license), which is not an open source license. Read it before you reuse the bundled code elsewhere.
 - The typefaces [Gloock](https://fonts.google.com/specimen/Gloock) (door numbers and initials), [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/) (headlines and names, chosen for readers with low vision) and [Figtree](https://fonts.google.com/specimen/Figtree) (everything else) are bundled through [Fontsource](https://fontsource.org/) under the SIL Open Font License 1.1.
-- All sounds are generated in the browser. The app ships no audio files.
+- All sounds are generated in the browser. The app ships no audio files. The carol tunes are old melodies in the public domain.

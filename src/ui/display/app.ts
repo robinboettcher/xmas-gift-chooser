@@ -31,6 +31,7 @@ import { afterwardsText, openError, statusLine, type StatusLine } from '../text'
 import { Finale } from './finale';
 import { ParticleField } from './fx/particles';
 import { Sound } from './fx/sound';
+import { SoundPicker } from './fx/soundscape';
 import { pickVariant } from './fx/variants';
 import { colorIndexOf } from './mode';
 import { DoorsMode, type DoorShow } from './modes/doors/doors';
@@ -56,6 +57,7 @@ export class DisplayApp {
   /** counts shows, so a finished animation can tell whether it was overtaken */
   private showId = 0;
   private lastVariant: string | undefined;
+  private readonly sounds = new SoundPicker();
   private messageTimer = 0;
   private message: string | null = null;
 
@@ -624,6 +626,7 @@ export class DisplayApp {
       door,
       last: isFinished(game),
       variant,
+      sounds: this.sounds.next(Math.random),
       reveal: this.revealContent(door),
     };
     await this.mode.play(winner, show.reveal.photo, show);

@@ -12,6 +12,7 @@ import { avatar } from '../../../avatar';
 import { h } from '../../../dom';
 import { attrs, onLanguage, t } from '../../../i18n';
 import { bestGrid, doorTone } from '../../../layout';
+import type { Soundscape } from '../../fx/soundscape';
 import { BOUNCY, LIVELY, SMOOTH } from '../../fx/spring';
 import type { Variant } from '../../fx/variants';
 import { colorIndexOf, type GameMode, type ModeContext } from '../../mode';
@@ -22,6 +23,8 @@ export interface DoorShow {
   /** the last door of the calendar gets a longer build-up */
   last: boolean;
   variant: Variant;
+  /** the sounds of this opening, they change from door to door */
+  sounds: Soundscape;
   reveal: RevealContent;
 }
 
@@ -331,7 +334,10 @@ export class DoorsMode implements GameMode {
 
     /* 1. suspense: the camera moves in, something knocks from the inside */
     timeline
-      .add(() => (show.last ? sound.drumroll(suspense) : sound.swell(suspense)), 0)
+      .add(() => {
+        if (show.last) sound.drumroll(suspense);
+        else sound.suspense(show.sounds.suspense, suspense);
+      }, 0)
       .to(chrome, { opacity: 0, duration: 0.5, ease: 'power1.out' }, 0)
       .to(others, { opacity: 0.22, duration: 0.6, ease: 'power1.out' }, 0)
       .to(
@@ -358,7 +364,7 @@ export class DoorsMode implements GameMode {
     knocks.forEach((at, i) => {
       const strength = 5 + i * 1.2;
       timeline
-        .add(() => sound.knock(), at)
+        .add(() => sound.knock(show.sounds.knock), at)
         .to(leaf, { rotationY: -strength, duration: 0.07, ease: 'power2.out' }, at)
         .to(leaf, { rotationY: 0, duration: 0.3, ease: 'elastic.out(1.1, 0.4)' }, at + 0.07)
         .fromTo(
@@ -379,7 +385,7 @@ export class DoorsMode implements GameMode {
     timeline
       .addLabel('open', suspense)
       .add(() => {
-        sound.creak();
+        sound.opening(show.sounds.opening);
         particles.burst(show.variant.particle, slotOnScreen.x, slotOnScreen.y, {
           colors,
           count: 150,
@@ -433,7 +439,7 @@ export class DoorsMode implements GameMode {
       }, 'lift')
       .add(
         reveal.enter(show.reveal, slotOnScreen, (hero) => {
-          sound.bell();
+          sound.jingle(show.sounds.jingle, show.sounds.instrument);
           particles.burst(show.variant.particle, hero.x, hero.y, {
             colors,
             count: 110,
@@ -462,7 +468,7 @@ export class DoorsMode implements GameMode {
     const { reveal, sound } = this.ctx;
     this.setAway(show.door);
     this.render();
-    sound.bell();
+    sound.jingle(show.sounds.jingle, show.sounds.instrument);
     const timeline = reveal.fadeIn(show.reveal);
     this.timeline = timeline;
     return new Promise<void>((resolve) => {
