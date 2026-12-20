@@ -357,7 +357,7 @@
 .flash {
   inset: 0;
   background: radial-gradient(
-    circle at 50% 50%,
+    circle at var(--flash-x, 50%) var(--flash-y, 50%),
     color-mix(in srgb, var(--fx-light, #ffd27a) 75%, #fff) 0,
     transparent 58%
   );
