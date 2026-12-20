@@ -116,6 +116,8 @@ mkdir -p data && podman unshare chown 1000:1000 data
 
 Tested with Podman 4.9 on Linux, with and without root.
 
+On Windows, Podman needs one extra step before phones can reach the app. It is described under [Troubleshooting](#troubleshooting).
+
 ### The image
 
 `docker compose up -d` uses the image `ghcr.io/robinboettcher/xmas-gift-chooser:latest`. The CI of this repository builds it from `main` for Intel/AMD machines (`amd64`) and for ARM machines such as Macs with Apple silicon or a Raspberry Pi (`arm64`), after all tests and scans have passed. If the image cannot be downloaded, Compose builds it from the source code instead. To always build it yourself:
@@ -186,8 +188,34 @@ If the Wi-Fi gives up, the laptop is enough:
 **The phone cannot open the page.**
 
 - Phone and laptop must be in the same network. Guest Wi-Fi often isolates devices from each other; use the normal Wi-Fi.
-- Windows asks on the first start whether Docker may accept connections. Allow it for private networks. If you missed the question: Windows Security → Firewall & network protection → Allow an app through firewall → Docker Desktop, "Private" ticked. The network itself must be set to "Private" as well.
+- Windows asks on the first start whether Docker may accept connections. Allow it for private networks. If you missed the question: Windows Security → Firewall & network protection → Allow an app through firewall → Docker Desktop, "Private" ticked. The network itself must be set to "Private" as well: Settings → Network & internet → Wi-Fi → properties of your network → **Private network**. Windows often files a new Wi-Fi as "Public" and then blocks all visitors.
+- With Podman on Windows, see the next entry.
 - Check the address: it is the IPv4 address of the laptop, followed by `:8080/remote`.
+
+**Podman on Windows: the page opens with `localhost`, but not with the address of the laptop.** Podman on Windows hands the app only to `localhost`. Windows has to pass visitors on from the address of the laptop, and the firewall has to let them in. Open PowerShell as administrator and run these two lines once, with the address of your laptop instead of `192.168.0.42`:
+
+```powershell
+netsh interface portproxy add v4tov4 listenport=8080 listenaddress=192.168.0.42 connectport=8080 connectaddress=127.0.0.1
+New-NetFirewallRule -DisplayName "xmas-gift-chooser" -Direction Inbound -Protocol TCP -LocalPort 8080 -Action Allow -Profile Private
+```
+
+The firewall rule only counts in networks that Windows treats as private. `Get-NetConnectionProfile` shows the category of your Wi-Fi. If it says `Public`, change it, with the name from the line `InterfaceAlias` instead of `Wi-Fi`:
+
+```powershell
+Set-NetConnectionProfile -InterfaceAlias "Wi-Fi" -NetworkCategory Private
+```
+
+Now the page opens on the laptop with its address, and on the phones too. If the router gives the laptop a new address later, run the first line again with the new address.
+
+All of this stays in place after the party, also across restarts. While the app is stopped nobody can reach anything, so you may leave it for next year. To tidy up, remove both entries again, and set the Wi-Fi back to `Public` if you changed it:
+
+```powershell
+netsh interface portproxy delete v4tov4 listenport=8080 listenaddress=192.168.0.42
+Remove-NetFirewallRule -DisplayName "xmas-gift-chooser"
+Set-NetConnectionProfile -InterfaceAlias "Wi-Fi" -NetworkCategory Public
+```
+
+This was confirmed on one Windows notebook with Podman on WSL. Docker Desktop does not need the first line.
 
 **The QR code shows `localhost`.** The phone would look for the app on itself. Enter the address of the laptop under the phone symbol, or set `PUBLIC_HOST`.
 
