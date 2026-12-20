@@ -23,7 +23,7 @@ npm run build
 
 ## Conventions
 
-- **Languages:** the interface of the app is German. Everything in the repository (code, comments, commits, documentation) is English.
+- **Languages:** the interface of the app is German and English. Every text of the interface lives in `src/ui/i18n` and needs both languages; a test compares the two files. Everything else in the repository (code, comments, commits, documentation) is English.
 - **Commits** follow [Conventional Commits 1.0](https://www.conventionalcommits.org/): `<type>(<scope>): <description>`, imperative, lower case, no full stop.
   - Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`
   - Scopes: `core`, `display`, `remote`, `setup`, `server`, `fx`, `docker`, `deps`
