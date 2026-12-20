@@ -36,6 +36,15 @@ export function remoteUrl(host: string): string {
 }
 
 /**
+ * The address as people read it, without "http://". Where space is tight it
+ * breaks before the port or before the path, never in the middle of a number.
+ */
+function readableAddress(host: string): (Node | string)[] {
+  const port = location.port === '' ? [] : [h('wbr'), `:${location.port}`];
+  return [host, ...port, h('wbr'), '/remote'];
+}
+
+/**
  * A card with QR code and address. Shows the address field instead if the
  * address of the laptop is not known yet.
  */
@@ -136,7 +145,7 @@ export function remoteCard(
         { class: 'remote-card__text' },
         h('h2', { class: 'remote-card__title' }, title),
         h('p', {}, words.scan),
-        h('p', { class: 'remote-card__url' }, url.replace(/^https?:\/\//, '')),
+        h('p', { class: 'remote-card__url' }, ...readableAddress(host)),
         // an address typed in by hand can be corrected
         fixed === null && !compact ? form : null,
       ),
