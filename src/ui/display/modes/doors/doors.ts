@@ -310,7 +310,11 @@ export class DoorsMode implements GameMode {
     const others = [...this.doors.values()].filter((el) => el !== door);
     const closeUp = this.closeUp(door);
     const center = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+    // The camera centres the door, but the photo sits above the name, so the
+    // light has to aim at the photo, not at the middle of the screen.
     const slotOnScreen = this.onScreen(this.local(slot), closeUp);
+    const lightX = slotOnScreen.x - center.x;
+    const lightY = slotOnScreen.y - center.y;
     const colors = show.variant.colors;
     const suspense = show.last ? 3.2 : 1.25;
     const knocks = show.last ? [0.5, 0.95, 1.4, 1.85, 2.25, 2.6, 2.9] : [0.42, 0.72, 0.98];
@@ -318,7 +322,9 @@ export class DoorsMode implements GameMode {
     document.documentElement.style.setProperty('--fx-light', show.variant.light);
     this.area.classList.add('is-showing');
     door.classList.add('is-active');
-    gsap.set(this.rays, { opacity: 0, scale: 0.3, rotation: 0, x: 0, y: 0 });
+    gsap.set(this.rays, { opacity: 0, scale: 0.3, rotation: 0, x: lightX, y: lightY });
+    this.flash.style.setProperty('--flash-x', `${slotOnScreen.x}px`);
+    this.flash.style.setProperty('--flash-y', `${slotOnScreen.y}px`);
 
     const timeline = gsap.timeline();
     this.timeline = timeline;
@@ -374,7 +380,7 @@ export class DoorsMode implements GameMode {
       .addLabel('open', suspense)
       .add(() => {
         sound.creak();
-        particles.burst(show.variant.particle, center.x, center.y, {
+        particles.burst(show.variant.particle, slotOnScreen.x, slotOnScreen.y, {
           colors,
           count: 150,
           speed: 0.75,
