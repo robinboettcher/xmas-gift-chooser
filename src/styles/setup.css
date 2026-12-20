@@ -28,6 +28,15 @@
   padding: 5vh 5vw 8.5em;
 }
 
+/* title on the left, language switch on the right; the switch wraps below on narrow phones */
+.setup__heading {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75em 1.5em;
+}
+
 .setup__title {
   font-family: var(--font-display);
   font-weight: var(--font-display-weight);

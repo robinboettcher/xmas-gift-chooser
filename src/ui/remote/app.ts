@@ -11,7 +11,9 @@ import type { Command, DisplayMessage, ServerMessage, Snapshot } from '../../sha
 import { avatar } from '../avatar';
 import { confirmDialog } from '../dialog';
 import { h, replace } from '../dom';
+import { attrs, language, onLanguage, otherLanguage, setLanguage, t, tx } from '../i18n';
 import { icon } from '../icons';
+import { chooseLanguage } from '../language-switch';
 import { doorTone, remoteGrid } from '../layout';
 import { pinScreen } from '../pin';
 import { createSetup, type SetupView } from '../setup/setup';
@@ -37,10 +39,8 @@ export class RemoteApp {
   private readonly menu = h('div', { class: 'r-menu', hidden: true, role: 'menu' });
   private readonly status = h('h1', { class: 'r-status', 'aria-live': 'polite' });
   private readonly body = h('main', { class: 'r-body' });
-  private readonly grid = h('div', {
-    class: 'r-calendar',
-    role: 'group',
-    'aria-label': 'Kalender',
+  private readonly grid = attrs(h('div', { class: 'r-calendar', role: 'group' }), {
+    'aria-label': (m) => m.common.calendar,
   });
   private readonly actionButton = h('button', {
     class: 'button button--primary button--action',
@@ -53,16 +53,18 @@ export class RemoteApp {
   private actionCommand: (() => void) | null = null;
 
   constructor(private readonly root: HTMLElement) {
-    this.menuButton = h(
-      'button',
-      {
-        class: 'r-menu-button',
-        type: 'button',
-        'aria-label': 'Menü',
-        'aria-haspopup': 'menu',
-        'aria-expanded': 'false',
-      },
-      icon('more'),
+    this.menuButton = attrs(
+      h(
+        'button',
+        {
+          class: 'r-menu-button',
+          type: 'button',
+          'aria-haspopup': 'menu',
+          'aria-expanded': 'false',
+        },
+        icon('more'),
+      ),
+      { 'aria-label': (m) => m.remote.menu },
     );
     this.menuButton.addEventListener('click', () => this.toggleMenu());
     this.main = h(
@@ -92,6 +94,11 @@ export class RemoteApp {
       }
     });
     window.addEventListener('resize', () => this.layout());
+    onLanguage(this, () => {
+      // the panels are written from the state, so they are simply written again
+      this.panel = null;
+      this.render();
+    });
     this.keepAwake();
 
     this.link = createLink('remote', {
@@ -136,7 +143,8 @@ export class RemoteApp {
 
   private async loadConfig(): Promise<void> {
     try {
-      const { config } = await getConfig();
+      const { config, language: chosen } = await getConfig();
+      if (chosen !== null) setLanguage(chosen);
       this.applyConfig(config);
     } catch (error) {
       if (error instanceof ApiError && error.pinRequired) this.showPin();
@@ -229,6 +237,8 @@ export class RemoteApp {
       this.selected = message.snapshot.selected;
       this.setup?.setGameRunning((this.game?.history.length ?? 0) > 0);
       this.render();
+    } else if (message.type === 'language') {
+      setLanguage(message.language);
     } else if (message.type === 'presence') {
       const appeared = this.displays === 0 && message.displays > 0;
       this.displays = message.displays;
@@ -256,7 +266,7 @@ export class RemoteApp {
   /* ---------- menu ---------- */
 
   private buildMenu(): void {
-    const item = (label: string, action: () => void): HTMLButtonElement => {
+    const item = (label: Text, action: () => void): HTMLButtonElement => {
       const button = h(
         'button',
         { class: 'r-menu__item', type: 'button', role: 'menuitem' },
@@ -269,10 +279,27 @@ export class RemoteApp {
       return button;
     };
     this.menu.append(
-      item('Zufälliges Türchen', () => this.send({ type: 'random' })),
-      item('Rückgängig', () => this.send({ type: 'undo' })),
-      item('Mitspieler', () => this.openSetup(false)),
-      item('Neuer Kalender', () => void this.askNewGame()),
+      item(
+        tx((m) => m.common.randomDoor),
+        () => this.send({ type: 'random' }),
+      ),
+      item(
+        tx((m) => m.common.undo),
+        () => this.send({ type: 'undo' }),
+      ),
+      item(
+        tx((m) => m.common.players),
+        () => this.openSetup(false),
+      ),
+      item(
+        tx((m) => m.common.newCalendar),
+        () => void this.askNewGame(),
+      ),
+      // the other language, named in that language
+      item(
+        tx((m) => m.switchTo),
+        () => chooseLanguage(otherLanguage(), () => this.showPin()),
+      ),
     );
   }
 
@@ -285,9 +312,9 @@ export class RemoteApp {
     const game = this.game;
     if (game && game.history.length > 0 && !isFinished(game)) {
       const ok = await confirmDialog({
-        title: 'Neuen Kalender starten?',
-        message: 'Alle geöffneten Türchen werden wieder geschlossen.',
-        confirm: 'Neuer Kalender',
+        title: t().game.newGameTitle,
+        message: t().game.newGameText,
+        confirm: t().common.newCalendar,
       });
       if (!ok) return;
     }
@@ -329,12 +356,8 @@ export class RemoteApp {
             { class: 'r-pulse', 'aria-hidden': 'true' },
             String(this.snapshot?.opening ?? ''),
           ),
-          h(
-            'h1',
-            { class: 'r-panel__title' },
-            `Türchen ${this.snapshot?.opening ?? ''} geht auf …`,
-          ),
-          h('p', { class: 'r-panel__text' }, 'Schau zum Fernseher.'),
+          h('h1', { class: 'r-panel__title' }, t().game.opening(this.snapshot?.opening ?? '')),
+          h('p', { class: 'r-panel__text' }, t().remote.lookAtTv),
         ),
       );
     } else if (panel === 'reveal') {
@@ -345,8 +368,8 @@ export class RemoteApp {
         h(
           'section',
           { class: 'r-panel' },
-          h('h1', { class: 'r-panel__title r-panel__title--big' }, 'Frohe Weihnachten!'),
-          h('p', { class: 'r-panel__text' }, 'Alle Geschenke sind ausgepackt.'),
+          h('h1', { class: 'r-panel__title r-panel__title--big' }, t().game.merryChristmas),
+          h('p', { class: 'r-panel__text' }, t().game.allUnwrappedSentence),
         ),
       );
     } else if (panel === 'tv-setup') {
@@ -355,8 +378,8 @@ export class RemoteApp {
         h(
           'section',
           { class: 'r-panel' },
-          h('h1', { class: 'r-panel__title' }, 'Am Fernseher läuft die Einrichtung'),
-          h('p', { class: 'r-panel__text' }, 'Sobald der Kalender startet, geht es hier weiter.'),
+          h('h1', { class: 'r-panel__title' }, t().remote.tvSetupTitle),
+          h('p', { class: 'r-panel__text' }, t().remote.tvSetupText),
         ),
       );
     } else {
@@ -369,14 +392,12 @@ export class RemoteApp {
           h(
             'h1',
             { class: 'r-panel__title' },
-            connecting ? 'Verbindung wird aufgebaut …' : 'Der Fernseher ist nicht verbunden',
+            connecting ? t().remote.connectingTitle : t().remote.noTvTitle,
           ),
           h(
             'p',
             { class: 'r-panel__text' },
-            connecting
-              ? 'Ist das Gerät im selben WLAN wie der Laptop?'
-              : 'Öffne am Laptop die Seite der Auslosung. Dann geht es hier von selbst weiter.',
+            connecting ? t().remote.connectingText : t().remote.noTvText,
           ),
         ),
       );
@@ -390,10 +411,10 @@ export class RemoteApp {
     this.connection.dataset.state = state;
     this.connection.textContent =
       state === 'connected'
-        ? 'Verbunden'
+        ? t().remote.connected
         : state === 'no-tv'
-          ? 'Fernseher nicht verbunden'
-          : 'Verbinde …';
+          ? t().remote.noTv
+          : t().remote.connecting;
   }
 
   private renderStatus(): void {
@@ -442,9 +463,10 @@ export class RemoteApp {
       door.photo !== undefined && player?.photos.includes(door.photo)
         ? door.photo
         : player?.photos[0];
+    // the language is part of it because of the label read out by screen readers
     const signature = open
-      ? `open:${door.openedBy}:${photo ?? ''}:${player?.name ?? ''}`
-      : 'closed';
+      ? `${language()}:open:${door.openedBy}:${photo ?? ''}:${player?.name ?? ''}`
+      : `${language()}:closed`;
     if (el.dataset.signature !== signature) {
       el.dataset.signature = signature;
       if (open) {
@@ -454,10 +476,10 @@ export class RemoteApp {
           avatar(player?.name ?? '', Math.max(0, index), photo, 'avatar--rdoor'),
           h('span', { class: 'rdoor__name' }, player?.name ?? ''),
         );
-        el.setAttribute('aria-label', `Türchen ${door.number}, geöffnet: ${player?.name ?? ''}`);
+        el.setAttribute('aria-label', t().game.doorOpened(door.number, player?.name ?? ''));
       } else {
         replace(el, h('span', { class: 'rdoor__number' }, String(door.number)));
-        el.setAttribute('aria-label', `Türchen ${door.number}`);
+        el.setAttribute('aria-label', t().game.doorLabel(door.number));
       }
       el.classList.toggle('is-open', open);
     }
@@ -483,10 +505,10 @@ export class RemoteApp {
       h(
         'section',
         { class: 'r-panel r-panel--reveal' },
-        h('p', { class: 'r-panel__eyebrow' }, `Türchen ${number}`),
+        h('p', { class: 'r-panel__eyebrow' }, t().game.doorLabel(number)),
         avatar(player?.name ?? '', Math.max(0, index), photo, 'avatar--remote-hero'),
         h('h1', { class: 'r-panel__name' }, player?.name ?? ''),
-        h('p', { class: 'r-panel__text' }, 'darf ein Geschenk auspacken'),
+        h('p', { class: 'r-panel__text' }, t().game.unwraps),
         h('p', { class: 'r-panel__note' }, afterwardsText(game, this.players, number)),
       ),
     );
@@ -501,20 +523,20 @@ export class RemoteApp {
       const idle = this.snapshot?.phase === 'idle';
       if (idle && this.selected !== null && findDoor(game, this.selected)?.openedBy === undefined) {
         const door = this.selected;
-        label = `Türchen ${door} öffnen`;
+        label = t().remote.openDoor(door);
         this.actionCommand = () => this.send({ type: 'open', door });
       } else if (idle && isFinished(game)) {
-        label = 'Neuer Kalender';
+        label = t().common.newCalendar;
         this.actionCommand = () => void this.askNewGame();
       }
     } else if (this.panel === 'reveal') {
-      label = 'Weiter';
+      label = t().common.next;
       this.actionCommand = () => this.send({ type: 'next' });
     } else if (this.panel === 'finale') {
-      label = 'Kalender ansehen';
+      label = t().common.viewCalendar;
       this.actionCommand = () => this.send({ type: 'next' });
     } else if (this.panel === 'tv-setup') {
-      label = 'Mitspieler bearbeiten';
+      label = t().remote.editPlayers;
       this.actionCommand = () => this.openSetup(false);
     }
     if (label !== '') this.actionButton.textContent = label;

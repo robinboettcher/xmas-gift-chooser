@@ -8,11 +8,12 @@ import {
   PHOTO_FILE_PATTERN,
   PLAYER_ID_PATTERN,
   RoleSchema,
+  SettingsSchema,
   parse,
   type ConfigResponse,
 } from '../src/shared/schema.js';
 import { Auth } from './auth.js';
-import { ConfigStore, applyConfigInput } from './config.js';
+import { ConfigStore, SettingsStore, applyConfigInput } from './config.js';
 import { HttpError, readBody, readJson, sendEmpty, sendJson } from './http.js';
 import { PhotoStore, reencode } from './photos.js';
 import { Relay } from './relay.js';
@@ -27,7 +28,7 @@ import {
 import { StaticFiles } from './static.js';
 
 export interface AppOptions {
-  /** folder for config.json and photos/ */
+  /** folder for config.json, settings.json and photos/ */
   dataDir: string;
   /** folder with the built app */
   staticDir: string;
@@ -71,6 +72,7 @@ export async function createApp(options: AppOptions): Promise<App> {
   }
   const auth = new Auth(options.accessPin);
   const store = new ConfigStore(options.dataDir);
+  const settings = new SettingsStore(options.dataDir);
   const photos = new PhotoStore(options.dataDir);
   const files = new StaticFiles();
   const relay = new Relay(options.limits?.connections ?? LIMITS.maxConnections);
@@ -79,11 +81,12 @@ export async function createApp(options: AppOptions): Promise<App> {
   const uploads = new RateLimiter(options.limits?.uploadsPerMinute ?? 120, MINUTE);
 
   await store.load();
+  await settings.load();
   await photos.init();
   await files.load(options.staticDir);
 
   const respondConfig = (res: ServerResponse): void => {
-    const body: ConfigResponse = { config: store.get(), publicHost };
+    const body: ConfigResponse = { config: store.get(), publicHost, language: settings.language };
     sendJson(res, 200, body);
   };
 
@@ -115,6 +118,15 @@ export async function createApp(options: AppOptions): Promise<App> {
     await store.update(async () => ({ config: null, result: undefined }));
     await photos.clear();
     relay.broadcast({ type: 'configChanged' });
+    sendEmpty(res);
+  }
+
+  /** Switches the language of the interface for every device. */
+  async function putLanguage(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const input = parse(SettingsSchema, await readJson(req, LIMITS.jsonBodyBytes));
+    if (!input) throw new HttpError(400, 'invalid-language');
+    await settings.setLanguage(input.language);
+    relay.broadcast({ type: 'language', language: input.language });
     sendEmpty(res);
   }
 
@@ -218,6 +230,11 @@ export async function createApp(options: AppOptions): Promise<App> {
       if (method === 'PUT') return putConfig(req, res);
       if (method === 'DELETE') return deleteConfig(res);
       throw new HttpError(405, 'method-not-allowed');
+    }
+
+    if (pathname === '/api/language') {
+      if (method !== 'PUT') throw new HttpError(405, 'method-not-allowed');
+      return putLanguage(req, res);
     }
 
     const upload = /^\/api\/players\/([^/]+)\/photos$/.exec(pathname);

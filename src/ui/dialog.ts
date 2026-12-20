@@ -1,5 +1,6 @@
 /** A small modal question. Used sparingly: only for actions that lose something. */
 import { h } from './dom';
+import { t } from './i18n';
 
 export interface ConfirmOptions {
   title: string;
@@ -12,7 +13,11 @@ export interface ConfirmOptions {
 
 export function confirmDialog(options: ConfirmOptions): Promise<boolean> {
   return new Promise((resolve) => {
-    const cancel = h('button', { class: 'button', type: 'button' }, options.cancel ?? 'Abbrechen');
+    const cancel = h(
+      'button',
+      { class: 'button', type: 'button' },
+      options.cancel ?? t().common.cancel,
+    );
     const confirm = h(
       'button',
       { class: `button ${options.danger ? 'button--danger' : 'button--primary'}`, type: 'button' },
@@ -47,7 +52,7 @@ export function confirmDialog(options: ConfirmOptions): Promise<boolean> {
 
 /** Shows any content in a modal with a close button. Returns a function that closes it. */
 export function openSheet(title: string, content: HTMLElement): () => void {
-  const close = h('button', { class: 'button', type: 'button' }, 'Schließen');
+  const close = h('button', { class: 'button', type: 'button' }, t().common.close);
   const dialog = h(
     'dialog',
     { class: 'dialog dialog--sheet' },

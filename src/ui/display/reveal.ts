@@ -6,6 +6,7 @@
 import gsap from 'gsap';
 import { avatar } from '../avatar';
 import { h, replace } from '../dom';
+import { t, tx } from '../i18n';
 import { LIVELY, SMOOTH } from './fx/spring';
 
 export interface RevealContent {
@@ -61,7 +62,11 @@ export class Reveal {
     h('div', { class: 'ring__clip ring__clip--left' }, h('div', { class: 'ring__arc' })),
   );
   private readonly name = h('h2', { class: 'reveal__name' });
-  private readonly line = h('p', { class: 'reveal__line' }, 'darf ein Geschenk auspacken');
+  private readonly line = h(
+    'p',
+    { class: 'reveal__line' },
+    tx((m) => m.game.unwraps),
+  );
   private readonly extra = h('p', { class: 'reveal__extra' });
   private readonly next: HTMLButtonElement;
   private letters: HTMLElement[] = [];
@@ -71,7 +76,7 @@ export class Reveal {
     this.next = h(
       'button',
       { class: 'button button--primary button--large reveal__next', type: 'button' },
-      'Weiter',
+      tx((m) => m.common.next),
     );
     this.next.addEventListener('click', onNext);
     this.hero.append(this.halo, this.photo, this.ring);
@@ -106,18 +111,20 @@ export class Reveal {
   }
 
   private fill(content: RevealContent): void {
-    this.door.textContent = `Türchen ${content.door}`;
+    this.relabel(content);
     replace(this.photo, avatar(content.name, content.colorIndex, content.photo, 'avatar--hero'));
     const { nodes, letters } = nameNodes(content.name);
     this.letters = letters;
     replace(this.name, ...nodes);
     this.name.setAttribute('aria-label', content.name);
-    this.extra.textContent = content.afterwards;
     this.el.classList.toggle('reveal--long', content.name.length > 14);
-    this.content.setAttribute(
-      'aria-label',
-      `Türchen ${content.door}: ${content.name} darf ein Geschenk auspacken`,
-    );
+  }
+
+  /** Writes the lines around the name, also again after the language changed. */
+  relabel(content: RevealContent): void {
+    this.door.textContent = t().game.doorLabel(content.door);
+    this.extra.textContent = content.afterwards;
+    this.content.setAttribute('aria-label', t().game.revealLabel(content.door, content.name));
   }
 
   /** Shrinks the name until its longest word fits between the screen edges. */

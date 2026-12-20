@@ -1,0 +1,157 @@
+/** English wording of the interface. */
+import type { Messages } from './de';
+
+const gifts = (n: number): string => (n === 1 ? '1 gift' : `${n} gifts`);
+
+export const en: Messages = {
+  switchTo: 'Deutsch',
+  titles: { display: 'Christmas Gift Draw', remote: 'Gift Draw Remote' },
+
+  common: {
+    someone: 'Someone',
+    cancel: 'Cancel',
+    close: 'Close',
+    next: 'Next',
+    calendar: 'Calendar',
+    players: 'Players',
+    remote: 'Remote control',
+    randomDoor: 'Random door',
+    undo: 'Undo',
+    newCalendar: 'New calendar',
+    viewCalendar: 'View calendar',
+    laptopOffline: 'The laptop cannot be reached right now.',
+  },
+
+  game: {
+    doorLabel: (door) => `Door ${door}`,
+    doorOpened: (door, name) => `Door ${door}, opened: ${name}`,
+    opening: (door) => `Door ${door} is opening …`,
+    allUnwrapped: 'All gifts are unwrapped',
+    firstDoor: 'Who opens the first door?',
+    chooses: (name) => ({ before: '', strong: name, after: ' picks the next door' }),
+    typed: (digits) => ({ before: 'Door ', strong: digits, after: ' – press Enter to open' }),
+    remaining: (n) => (n > 0 ? `${n} left` : 'done'),
+    progress: (opened, total) => `${opened} of ${total} gifts unwrapped`,
+    unwraps: 'gets to unwrap a gift',
+    revealLabel: (door, name) => `Door ${door}: ${name} gets to unwrap a gift`,
+    afterwards: (remaining, name) =>
+      remaining === 0
+        ? `That was the last gift for ${name}.`
+        : remaining === 1
+          ? `After this, 1 more gift is waiting for ${name}.`
+          : `After this, ${remaining} more gifts are waiting for ${name}.`,
+    unknownDoor: (door) => `There is no door ${door}`,
+    alreadyOpen: (door) => `Door ${door} is already open`,
+    noDoorOpen: 'No door is open yet',
+    closedAgain: (door) => `Door ${door} is closed again`,
+    newGameTitle: 'Start a new calendar?',
+    newGameText: 'All opened doors will be closed again.',
+    merryChristmas: 'Merry Christmas!',
+    allUnwrappedSentence: 'All gifts are unwrapped.',
+  },
+
+  display: {
+    soundHint: 'Click once or press a key for sound',
+    soundOff: 'Turn sound off',
+    soundOn: 'Turn sound on',
+    fullscreen: 'Full screen',
+    randomKey: 'R',
+    setupOnPhone: 'Rather set things up on a phone or tablet?',
+    connectRemote: 'Connect a remote',
+    phoneAsRemote: 'Phone or tablet as a remote',
+  },
+
+  remoteCard: {
+    placeholder: 'e.g. 192.168.0.42',
+    address: 'Address of the laptop on the Wi-Fi',
+    apply: 'Apply',
+    hintBefore: 'How to find it on Windows: open the Command Prompt, type ',
+    hintAfter: ' and read the IPv4 address.',
+    invalid: 'Please enter the address of the laptop, for example 192.168.0.42',
+    clickPhone: 'To connect, click the phone symbol at the top.',
+    needsAddress:
+      'For a phone or tablet to find the laptop, its address on the Wi-Fi is needed once.',
+    qrLabel: (url) => `QR code for ${url}`,
+    scan: 'Scan the QR code with the camera. The device must be on the same Wi-Fi as the laptop.',
+  },
+
+  pin: {
+    title: 'Please enter the PIN',
+    text: 'It protects the draw while guests are on the Wi-Fi.',
+    empty: 'Please enter the PIN.',
+    tooMany: 'Too many attempts. Please wait a minute.',
+    wrong: 'That PIN is not correct.',
+  },
+
+  setup: {
+    language: 'Language',
+    title: 'Who is celebrating?',
+    lead: 'Add everyone who unwraps gifts, and how many gifts each person gets. Photos are optional.',
+    addPerson: 'Add person',
+    loadSamples: 'Load sample data',
+    resetAll: 'Reset everything',
+    back: 'Back to the game',
+    start: 'Start calendar',
+    startNew: 'Start new calendar',
+    save: 'Save',
+    summary: (people, doors) =>
+      `${people === 1 ? '1 person' : `${people} people`}, ${doors === 1 ? '1 door' : `${doors} doors`}`,
+    nameMissing: 'Please enter a name',
+    tooFewPeople: 'Please enter at least two people',
+    fewerGifts: 'One gift fewer',
+    moreGifts: 'One gift more',
+    name: 'Name',
+    nameOfPerson: (position) => `Name of person ${position}`,
+    samplePerson: (position) => `Person ${position}`,
+    gifts: 'Gifts',
+    giftCount: 'Number of gifts',
+    mainPhoto: 'Main photo',
+    useAsMainPhoto: 'Use as main photo',
+    removePhoto: 'Remove photo',
+    choosePhotos: 'Choose photos',
+    takePhoto: 'Take a photo',
+    camera: 'Camera',
+    photos: 'Photos',
+    photoHint: (photos, giftCount) =>
+      photos === 0
+        ? 'No photo yet'
+        : `${photos === 1 ? '1 photo' : `${photos} photos`} for ${gifts(giftCount)}`,
+    tooManyPhotos: (max) => `At most ${max} photos per person.`,
+    unreadable: (count) =>
+      count === 1 ? 'One image could not be read.' : `${count} images could not be read.`,
+    removePerson: 'Remove person',
+    remove: 'Remove',
+    samplesTitle: 'Load sample data?',
+    samplesText: 'Your current entries will be replaced.',
+    replace: 'Replace',
+    resetTitle: 'Reset everything?',
+    resetText: 'All people, all photos and the calendar in progress will be deleted.',
+    deleteAll: 'Delete everything',
+    deleting: 'Deleting …',
+    saving: 'Saving …',
+    uploading: (done, total) => `Uploading photos (${done} of ${total}) …`,
+    offline: 'The laptop cannot be reached right now. Please try again.',
+    tooFast: 'That was too fast. Please wait a moment and try again.',
+    photoTooLarge: 'A photo is too large.',
+    photoNotSaved: 'A photo could not be saved.',
+    saveFailed: 'Saving did not work. Please try again.',
+    structuralText:
+      'You changed people or gifts. This starts a new calendar, and all opened doors are closed again.',
+  },
+
+  remote: {
+    menu: 'Menu',
+    lookAtTv: 'Look at the TV.',
+    tvSetupTitle: 'The TV is showing the setup',
+    tvSetupText: 'As soon as the calendar starts, things continue here.',
+    connectingTitle: 'Connecting …',
+    connectingText: 'Is this device on the same Wi-Fi as the laptop?',
+    noTvTitle: 'The TV is not connected',
+    noTvText: 'Open the draw page on the laptop. Things then continue here by themselves.',
+    connected: 'Connected',
+    noTv: 'TV not connected',
+    connecting: 'Connecting …',
+    openDoor: (door) => `Open door ${door}`,
+    editPlayers: 'Edit players',
+  },
+};

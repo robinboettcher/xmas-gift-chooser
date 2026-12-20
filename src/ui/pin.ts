@@ -1,6 +1,7 @@
 /** PIN entry, shown when the server runs with ACCESS_PIN. */
 import { ApiError, login } from '../net/api';
 import { h } from './dom';
+import { t, tx } from './i18n';
 
 export function pinScreen(onDone: () => void): HTMLElement {
   const input = h('input', {
@@ -16,14 +17,22 @@ export function pinScreen(onDone: () => void): HTMLElement {
   const submit = h(
     'button',
     { class: 'button button--primary button--large', type: 'submit' },
-    'Weiter',
+    tx((m) => m.common.next),
   );
 
   const form = h(
     'form',
     { class: 'pin' },
-    h('h1', { class: 'pin__title' }, 'Bitte die PIN eingeben'),
-    h('p', { class: 'pin__text' }, 'Sie schützt die Auslosung, solange Gäste im WLAN sind.'),
+    h(
+      'h1',
+      { class: 'pin__title' },
+      tx((m) => m.pin.title),
+    ),
+    h(
+      'p',
+      { class: 'pin__text' },
+      tx((m) => m.pin.text),
+    ),
     input,
     error,
     submit,
@@ -32,7 +41,7 @@ export function pinScreen(onDone: () => void): HTMLElement {
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     if (input.value.trim() === '') {
-      error.textContent = 'Bitte die PIN eintragen.';
+      error.textContent = t().pin.empty;
       return;
     }
     submit.disabled = true;
@@ -43,10 +52,10 @@ export function pinScreen(onDone: () => void): HTMLElement {
         const status = reason instanceof ApiError ? reason.status : 0;
         error.textContent =
           status === 429
-            ? 'Zu viele Versuche. Bitte eine Minute warten.'
+            ? t().pin.tooMany
             : status === 401
-              ? 'Die PIN stimmt nicht.'
-              : 'Der Laptop ist gerade nicht erreichbar.';
+              ? t().pin.wrong
+              : t().common.laptopOffline;
         input.select();
       })
       .finally(() => (submit.disabled = false));

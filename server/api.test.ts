@@ -110,7 +110,7 @@ describe('configuration', () => {
   it('starts without a configuration', async () => {
     const reply = await server.request('GET', '/api/config');
     expect(reply.status).toBe(200);
-    expect(reply.json()).toEqual({ config: null, publicHost: null });
+    expect(reply.json()).toEqual({ config: null, publicHost: null, language: null });
   });
 
   it('stores people and creates the ids on the server', async () => {
@@ -460,6 +460,59 @@ describe('photos', () => {
     expect(await currentConfig()).toBeNull();
     expect(await storedPhotos()).toEqual([]);
     expect(await readdir(server.dataDir)).toEqual(['photos']);
+  });
+});
+
+describe('language', () => {
+  const chosen = async (): Promise<string | null> =>
+    ((await server.request('GET', '/api/config')).json() as ConfigResponse).language;
+  const choose = (body: object | string, origin?: string | null) =>
+    server.request('PUT', '/api/language', origin === undefined ? { body } : { body, origin });
+
+  it('is not chosen at first, so every device follows its browser', async () => {
+    expect(await chosen()).toBeNull();
+  });
+
+  it('is stored for everybody and survives a restart', async () => {
+    expect((await choose({ language: 'en' })).status).toBe(204);
+    expect(await chosen()).toBe('en');
+    await server.restart();
+    expect(await chosen()).toBe('en');
+    expect((await choose({ language: 'de' })).status).toBe(204);
+    expect(await chosen()).toBe('de');
+    expect((await readdir(server.dataDir)).sort()).toEqual(['photos', 'settings.json']);
+  });
+
+  it('accepts nothing but the known languages', async () => {
+    for (const body of [
+      { language: 'fr' },
+      { language: 'EN' },
+      {},
+      { language: 'en', x: 1 },
+      ['en'],
+    ]) {
+      expect((await choose(body)).status).toBe(400);
+    }
+    expect(await chosen()).toBeNull();
+    expect((await server.request('POST', '/api/language', { body: {} })).status).toBe(405);
+    expect((await server.request('GET', '/api/language')).status).toBe(405);
+  });
+
+  it('rejects a foreign or missing origin', async () => {
+    for (const origin of ['http://evil.example', null]) {
+      expect((await choose({ language: 'en' }, origin)).status).toBe(403);
+    }
+    expect(await chosen()).toBeNull();
+  });
+
+  it('stays when everything else is reset, and ignores a broken file', async () => {
+    await saveConfig(people(2));
+    await choose({ language: 'en' });
+    expect((await server.request('DELETE', '/api/config')).status).toBe(204);
+    expect(await chosen()).toBe('en');
+    await writeFile(join(server.dataDir, 'settings.json'), '{"language":"x');
+    await server.restart();
+    expect(await chosen()).toBeNull();
   });
 });
 

@@ -7,6 +7,7 @@
  * that is filled in once and remembered in this browser.
  */
 import { h, replace } from '../dom';
+import { onLanguage, t, type Messages } from '../i18n';
 import { qrCode } from '../qr';
 
 const STORAGE_KEY = 'xmas-gift-chooser-host';
@@ -38,11 +39,17 @@ export function remoteUrl(host: string): string {
  * A card with QR code and address. Shows the address field instead if the
  * address of the laptop is not known yet.
  */
-export function remoteCard(publicHost: string | null, title: string, compact = false): HTMLElement {
+export function remoteCard(
+  publicHost: string | null,
+  pickTitle: (messages: Messages) => string,
+  compact = false,
+): HTMLElement {
   const body = h('div', { class: 'remote-card__body' });
   const card = h('section', { class: 'remote-card' }, body);
 
   function render(): void {
+    const words = t().remoteCard;
+    const title = pickTitle(t());
     const fixed = knownHost(publicHost);
     const host = fixed ?? storedHost();
 
@@ -50,8 +57,8 @@ export function remoteCard(publicHost: string | null, title: string, compact = f
       class: 'field',
       type: 'text',
       inputmode: 'url',
-      placeholder: 'z. B. 192.168.0.42',
-      'aria-label': 'Adresse des Laptops im WLAN',
+      placeholder: words.placeholder,
+      'aria-label': words.address,
       autocomplete: 'off',
       spellcheck: 'false',
       value: host ?? '',
@@ -60,20 +67,20 @@ export function remoteCard(publicHost: string | null, title: string, compact = f
     const form = h(
       'form',
       { class: 'remote-card__form' },
-      h('label', { class: 'remote-card__label' }, 'Adresse des Laptops im WLAN'),
+      h('label', { class: 'remote-card__label' }, words.address),
       h(
         'div',
         { class: 'remote-card__row' },
         input,
-        h('button', { class: 'button', type: 'submit' }, 'Übernehmen'),
+        h('button', { class: 'button', type: 'submit' }, words.apply),
       ),
       error,
       h(
         'p',
         { class: 'remote-card__hint' },
-        'So findest du sie unter Windows: Eingabeaufforderung öffnen, ',
+        words.hintBefore,
         h('code', {}, 'ipconfig'),
-        ' eintippen und die IPv4-Adresse ablesen.',
+        words.hintAfter,
       ),
     );
     form.addEventListener('submit', (event) => {
@@ -83,7 +90,7 @@ export function remoteCard(publicHost: string | null, title: string, compact = f
         .replace(/^https?:\/\//i, '')
         .replace(/[:/].*$/, '');
       if (!HOST_PATTERN.test(value) || LOCAL.has(value.toLowerCase())) {
-        error.textContent = 'Bitte die Adresse des Laptops eintragen, zum Beispiel 192.168.0.42';
+        error.textContent = t().remoteCard.invalid;
         return;
       }
       try {
@@ -101,11 +108,7 @@ export function remoteCard(publicHost: string | null, title: string, compact = f
           'div',
           { class: 'remote-card__text' },
           h('h2', { class: 'remote-card__title' }, title),
-          h(
-            'p',
-            { class: 'remote-card__url' },
-            'Zum Verbinden oben auf das Telefon-Symbol klicken.',
-          ),
+          h('p', { class: 'remote-card__url' }, words.clickPhone),
         ),
       );
       return;
@@ -117,11 +120,7 @@ export function remoteCard(publicHost: string | null, title: string, compact = f
           'div',
           { class: 'remote-card__text' },
           h('h2', { class: 'remote-card__title' }, title),
-          h(
-            'p',
-            {},
-            'Damit Handy oder Tablet den Laptop finden, braucht es einmal seine Adresse im WLAN.',
-          ),
+          h('p', {}, words.needsAddress),
           form,
         ),
       );
@@ -131,16 +130,12 @@ export function remoteCard(publicHost: string | null, title: string, compact = f
     const url = remoteUrl(host);
     replace(
       body,
-      h('div', { class: 'remote-card__qr' }, qrCode(url, `QR-Code für ${url}`)),
+      h('div', { class: 'remote-card__qr' }, qrCode(url, words.qrLabel(url))),
       h(
         'div',
         { class: 'remote-card__text' },
         h('h2', { class: 'remote-card__title' }, title),
-        h(
-          'p',
-          {},
-          'QR-Code mit der Kamera scannen. Das Gerät muss im selben WLAN sein wie der Laptop.',
-        ),
+        h('p', {}, words.scan),
         h('p', { class: 'remote-card__url' }, url.replace(/^https?:\/\//, '')),
         // an address typed in by hand can be corrected
         fixed === null && !compact ? form : null,
@@ -149,5 +144,6 @@ export function remoteCard(publicHost: string | null, title: string, compact = f
   }
 
   render();
+  onLanguage(card, render);
   return card;
 }
