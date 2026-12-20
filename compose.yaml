@@ -5,8 +5,12 @@
 
 services:
   app:
+    # The ready-made image, built by the CI of this repository. If it cannot
+    # be downloaded, Compose builds the image from the source code instead.
+    # "docker compose up -d --build" always builds it yourself.
+    image: ghcr.io/robinboettcher/xmas-gift-chooser:latest
+    pull_policy: missing
     build: .
-    image: xmas-gift-chooser:local
     container_name: xmas-gift-chooser
     restart: unless-stopped
     ports:
