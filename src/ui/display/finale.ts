@@ -1,19 +1,23 @@
-/** "Frohe Weihnachten!": the scene after the last door. Loops calmly until somebody ends it. */
+/** "Merry Christmas!": the scene after the last door. Loops calmly until somebody ends it. */
 import gsap from 'gsap';
 import { h } from '../dom';
+import { onLanguage, t, tx } from '../i18n';
 import type { ParticleField } from './fx/particles';
 import type { Sound } from './fx/sound';
 import { SMOOTH } from './fx/spring';
 
-const TITLE = 'Frohe Weihnachten!';
 const GOLD = ['#e0a93b', '#ffd27a', '#fff1c9'];
 const CONFETTI = ['#f3ead8', '#b3323f', '#1f6b52', '#e0a93b'];
 
 export class Finale {
   readonly el: HTMLElement;
-  private readonly letters: HTMLElement[] = [];
-  private readonly title = h('h2', { class: 'finale__title', 'aria-label': TITLE });
-  private readonly text = h('p', { class: 'finale__text' }, 'Alle Geschenke sind ausgepackt.');
+  private letters: HTMLElement[] = [];
+  private readonly title = h('h2', { class: 'finale__title' });
+  private readonly text = h(
+    'p',
+    { class: 'finale__text' },
+    tx((m) => m.game.allUnwrappedSentence),
+  );
   private readonly actions: HTMLElement;
   private stops: (() => void)[] = [];
   private timeline: gsap.core.Timeline | null = null;
@@ -23,20 +27,18 @@ export class Finale {
     private readonly sound: Sound,
     handlers: { onView(): void; onNewGame(): void },
   ) {
-    for (const word of TITLE.split(' ')) {
-      const wordEl = h('span', { class: 'finale__word', 'aria-hidden': 'true' });
-      for (const letter of Array.from(word)) {
-        const el = h('span', { class: 'finale__letter' }, letter);
-        this.letters.push(el);
-        wordEl.append(el);
-      }
-      this.title.append(wordEl, ' ');
-    }
-    const view = h('button', { class: 'button button--large', type: 'button' }, 'Kalender ansehen');
+    this.writeTitle();
+    // letters that are flying in are replaced by the new ones, already in place
+    onLanguage(this.title, () => this.writeTitle());
+    const view = h(
+      'button',
+      { class: 'button button--large', type: 'button' },
+      tx((m) => m.common.viewCalendar),
+    );
     const again = h(
       'button',
       { class: 'button button--primary button--large', type: 'button' },
-      'Neuer Kalender',
+      tx((m) => m.common.newCalendar),
     );
     view.addEventListener('click', handlers.onView);
     again.addEventListener('click', handlers.onNewGame);
@@ -51,6 +53,24 @@ export class Finale {
 
   get isOpen(): boolean {
     return !this.el.hidden;
+  }
+
+  /** The greeting, letter by letter so each one can be animated. */
+  private writeTitle(): void {
+    const title = t().game.merryChristmas;
+    gsap.killTweensOf(this.letters);
+    this.letters = [];
+    this.title.replaceChildren();
+    this.title.setAttribute('aria-label', title);
+    for (const word of title.split(' ')) {
+      const wordEl = h('span', { class: 'finale__word', 'aria-hidden': 'true' });
+      for (const letter of Array.from(word)) {
+        const el = h('span', { class: 'finale__letter' }, letter);
+        this.letters.push(el);
+        wordEl.append(el);
+      }
+      this.title.append(wordEl, ' ');
+    }
   }
 
   show(animate: boolean): void {

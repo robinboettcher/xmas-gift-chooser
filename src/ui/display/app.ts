@@ -23,6 +23,7 @@ import { createLink, type Link } from '../../net/link';
 import type { Command, Phase, ServerMessage, Snapshot } from '../../shared/schema';
 import { confirmDialog, openSheet } from '../dialog';
 import { h, prefersReducedMotion, replace } from '../dom';
+import { attrs, onLanguage, setLanguage, t, tx, type Messages } from '../i18n';
 import { icon, type IconName } from '../icons';
 import { pinScreen } from '../pin';
 import { createSetup, type SetupView } from '../setup/setup';
@@ -79,7 +80,7 @@ export class DisplayApp {
   private readonly soundHint = h(
     'p',
     { class: 'sound-hint', hidden: true },
-    'Für Ton einmal klicken oder eine Taste drücken',
+    tx((m) => m.display.soundHint),
   );
   private soundButton!: HTMLButtonElement;
   private hintShown = false;
@@ -106,6 +107,7 @@ export class DisplayApp {
     );
 
     this.sound.whenUnlocked(() => this.renderSoundHint());
+    onLanguage(this, () => this.relabel());
     window.addEventListener('keydown', (event) => this.onKey(event));
     window.addEventListener('resize', () => this.sidebar.placeHighlight(false));
     document.addEventListener('fullscreenchange', () => this.sidebar.placeHighlight(false));
@@ -126,6 +128,7 @@ export class DisplayApp {
     try {
       const response = await getConfig();
       this.publicHost = response.publicHost;
+      if (response.language !== null) setLanguage(response.language);
       this.applyConfig(response.config);
     } catch (error) {
       if (error instanceof ApiError && error.pinRequired) {
@@ -230,9 +233,8 @@ export class DisplayApp {
       variant: 'display',
       config: this.config,
       gameRunning: running,
-      intro: remoteCard(
-        this.publicHost,
-        firstRun ? 'Lieber bequem am Handy oder Tablet einrichten?' : 'Fernbedienung',
+      intro: remoteCard(this.publicHost, (m) =>
+        firstRun ? m.display.setupOnPhone : m.common.remote,
       ),
       onSaved: (config) => {
         this.closeSetup();
@@ -327,7 +329,10 @@ export class DisplayApp {
   private renderRemoteHint(): void {
     const start = this.game !== null && this.game.history.length === 0 && this.remotes === 0;
     if (start && this.players.length <= 6) {
-      replace(this.sidebar.extra, remoteCard(this.publicHost, 'Fernbedienung', true));
+      replace(
+        this.sidebar.extra,
+        remoteCard(this.publicHost, (m) => m.common.remote, true),
+      );
     } else {
       replace(this.sidebar.extra);
     }
@@ -351,6 +356,17 @@ export class DisplayApp {
     };
   }
 
+  /** The language changed: everything that was written from the state is written again. */
+  private relabel(): void {
+    if (!this.game) return;
+    // also while the setup covers the game: the game view is kept and comes back
+    this.renderStatus();
+    this.renderTools();
+    this.renderSidebar();
+    const door = this.game.reveal;
+    if (door !== undefined) this.reveal.relabel(this.revealContent(door));
+  }
+
   /* ---------- status line and tools ---------- */
 
   private renderStatus(): void {
@@ -358,7 +374,7 @@ export class DisplayApp {
     let line: StatusLine;
     if (this.message !== null) line = { before: this.message, strong: '', after: '' };
     else if (this.typed !== '') {
-      line = { before: 'Türchen ', strong: this.typed, after: ' – mit Enter öffnen' };
+      line = t().game.typed(this.typed);
     } else {
       const shown = this.game.reveal !== undefined ? undo(this.game) : this.game;
       line = statusLine(shown, this.players, this.opening);
@@ -382,21 +398,15 @@ export class DisplayApp {
   }
 
   private tool(
-    label: string,
+    label: (messages: Messages) => string,
     symbol: IconName,
     action: () => void,
-    key?: string,
+    key?: (messages: Messages) => string,
   ): HTMLButtonElement {
-    const button = h(
-      'button',
-      {
-        class: 'tool',
-        type: 'button',
-        title: key === undefined ? label : `${label} (${key})`,
-        'aria-label': label,
-      },
-      icon(symbol),
-    );
+    const button = attrs(h('button', { class: 'tool', type: 'button' }, icon(symbol)), {
+      title: (m) => (key === undefined ? label(m) : `${label(m)} (${key(m)})`),
+      'aria-label': label,
+    });
     button.addEventListener('click', () => {
       action();
       button.blur(); // keep Space and Enter free for the game
@@ -405,21 +415,50 @@ export class DisplayApp {
   }
 
   private buildTools(): void {
-    this.soundButton = this.tool('Ton aus', 'soundOn', () => this.toggleSound());
+    // title and label of the sound button depend on the state, see renderTools
+    this.soundButton = h('button', { class: 'tool', type: 'button' }, icon('soundOn'));
+    this.soundButton.addEventListener('click', () => {
+      this.toggleSound();
+      this.soundButton.blur();
+    });
     this.tools.append(
-      this.tool('Zufälliges Türchen', 'dice', () => this.handle({ type: 'random' }), 'Z'),
-      this.tool('Rückgängig', 'undo', () => this.handle({ type: 'undo' }), 'U'),
-      this.tool('Mitspieler', 'people', () => this.openSetup(false)),
-      this.tool('Fernbedienung', 'phone', () => this.showRemoteSheet()),
+      this.tool(
+        (m) => m.common.randomDoor,
+        'dice',
+        () => this.handle({ type: 'random' }),
+        (m) => m.display.randomKey,
+      ),
+      this.tool(
+        (m) => m.common.undo,
+        'undo',
+        () => this.handle({ type: 'undo' }),
+        () => 'U',
+      ),
+      this.tool(
+        (m) => m.common.players,
+        'people',
+        () => this.openSetup(false),
+      ),
+      this.tool(
+        (m) => m.common.remote,
+        'phone',
+        () => this.showRemoteSheet(),
+      ),
       this.soundButton,
-      this.tool('Vollbild', 'fullscreen', () => this.toggleFullscreen(), 'F'),
+      this.tool(
+        (m) => m.display.fullscreen,
+        'fullscreen',
+        () => this.toggleFullscreen(),
+        () => 'F',
+      ),
     );
+    this.renderTools();
   }
 
   private renderTools(): void {
     const on = this.game?.sound ?? true;
     replace(this.soundButton, icon(on ? 'soundOn' : 'soundOff'));
-    const label = on ? 'Ton aus' : 'Ton an';
+    const label = on ? t().display.soundOff : t().display.soundOn;
     this.soundButton.title = label;
     this.soundButton.setAttribute('aria-label', label);
     this.soundButton.setAttribute('aria-pressed', String(!on));
@@ -459,8 +498,8 @@ export class DisplayApp {
 
   private showRemoteSheet(): void {
     openSheet(
-      'Fernbedienung verbinden',
-      remoteCard(this.publicHost, 'Handy oder Tablet als Fernbedienung'),
+      t().display.connectRemote,
+      remoteCard(this.publicHost, (m) => m.display.phoneAsRemote),
     );
   }
 
@@ -494,6 +533,8 @@ export class DisplayApp {
       // our own setup is saving: it reports back itself when it is done
       if (this.setup?.isBusy()) return;
       void this.loadConfig();
+    } else if (message.type === 'language') {
+      setLanguage(message.language);
     } else if (message.type === 'presence') {
       const changed = message.remotes !== this.remotes;
       this.remotes = message.remotes;
@@ -643,14 +684,14 @@ export class DisplayApp {
   private undo(): void {
     const game = this.game;
     if (!game || game.history.length === 0) {
-      if (game) this.say('Es ist noch kein Türchen offen');
+      if (game) this.say(t().game.noDoorOpen);
       return;
     }
     const door = game.history[game.history.length - 1];
     this.resetShow();
     this.setGame(undo(game));
     this.restore(true);
-    this.say(`Türchen ${door} ist wieder zu`);
+    if (door !== undefined) this.say(t().game.closedAgain(door));
     this.broadcast();
   }
 
@@ -668,9 +709,9 @@ export class DisplayApp {
   private async askNewGame(): Promise<void> {
     if (this.game && !isFinished(this.game) && this.game.history.length > 0) {
       const ok = await confirmDialog({
-        title: 'Neuen Kalender starten?',
-        message: 'Alle geöffneten Türchen werden wieder geschlossen.',
-        confirm: 'Neuer Kalender',
+        title: t().game.newGameTitle,
+        message: t().game.newGameText,
+        confirm: t().common.newCalendar,
       });
       if (!ok) return;
     }
@@ -732,7 +773,8 @@ export class DisplayApp {
       return;
     }
     switch (key.toLowerCase()) {
-      case 'z':
+      case 'z': // "Zufall"
+      case 'r': // "random"
         this.handle({ type: 'random' });
         break;
       case 'u':

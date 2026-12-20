@@ -1,9 +1,28 @@
-/** Reads and writes data/config.json. */
+/** Reads and writes data/config.json and data/settings.json. */
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { ConfigSchema, parse, type Config, type ConfigInput } from '../src/shared/schema.js';
+import {
+  ConfigSchema,
+  SettingsSchema,
+  parse,
+  type Config,
+  type ConfigInput,
+  type Language,
+} from '../src/shared/schema.js';
 import { HttpError } from './http.js';
+
+/** Writes to a temporary file first and renames it, so the file is never half written. */
+async function writeAtomic(file: string, content: unknown): Promise<void> {
+  const temporary = `${file}.${randomUUID()}.tmp`;
+  await writeFile(temporary, JSON.stringify(content, null, 2) + '\n', 'utf8');
+  try {
+    await rename(temporary, file);
+  } catch (error) {
+    await rm(temporary, { force: true });
+    throw error;
+  }
+}
 
 export class ConfigStore {
   private current: Config | null = null;
@@ -64,17 +83,48 @@ export class ConfigStore {
     return run;
   }
 
-  /** Writes to a temporary file first and renames it, so the file is never half written. */
   private async write(config: Config): Promise<void> {
     await mkdir(this.dataDir, { recursive: true });
-    const temporary = `${this.file}.${randomUUID()}.tmp`;
-    await writeFile(temporary, JSON.stringify(config, null, 2) + '\n', 'utf8');
+    await writeAtomic(this.file, config);
+  }
+}
+
+/**
+ * The language of the interface, kept apart from the people in
+ * data/settings.json: it also applies before anybody is entered and
+ * survives "reset everything".
+ */
+export class SettingsStore {
+  private current: Language | null = null;
+  private queue: Promise<unknown> = Promise.resolve();
+  private readonly file: string;
+
+  constructor(private readonly dataDir: string) {
+    this.file = join(dataDir, 'settings.json');
+  }
+
+  /** A missing or broken file simply means that nobody has chosen yet. */
+  async load(): Promise<void> {
     try {
-      await rename(temporary, this.file);
-    } catch (error) {
-      await rm(temporary, { force: true });
-      throw error;
+      const raw: unknown = JSON.parse(await readFile(this.file, 'utf8'));
+      this.current = parse(SettingsSchema, raw)?.language ?? null;
+    } catch {
+      this.current = null;
     }
+  }
+
+  get language(): Language | null {
+    return this.current;
+  }
+
+  setLanguage(language: Language): Promise<void> {
+    const run = this.queue.then(async () => {
+      await mkdir(this.dataDir, { recursive: true });
+      await writeAtomic(this.file, { language });
+      this.current = language;
+    });
+    this.queue = run.catch(() => undefined);
+    return run;
   }
 }
 

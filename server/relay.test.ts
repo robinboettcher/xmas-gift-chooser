@@ -190,4 +190,12 @@ describe('relay', () => {
     await toDisplay.waitFor((m) => m.type === 'configChanged');
     await toRemote.waitFor((m) => m.type === 'configChanged');
   });
+
+  it('announces a change of language to all pages', async () => {
+    const { toDisplay, toRemote } = await pair();
+    const reply = await server.request('PUT', '/api/language', { body: { language: 'en' } });
+    expect(reply.status).toBe(204);
+    await toDisplay.waitFor((m) => m.type === 'language' && m.language === 'en');
+    await toRemote.waitFor((m) => m.type === 'language' && m.language === 'en');
+  });
 });

@@ -50,6 +50,7 @@ Supply chain
 - Dependencies are installed with `npm ci` from the committed lockfile.
 - Renovate keeps dependencies, the base image and the GitHub Actions up to date. Actions are pinned to commit hashes.
 - The CI runs `npm audit`, a Trivy scan of the image, CodeQL and a secret scan with gitleaks.
+- The image on `ghcr.io` is built by the CI from `main` and from version tags, only after these checks have passed. The job that publishes it is the only one with permission to write packages.
 
 ## Privacy
 

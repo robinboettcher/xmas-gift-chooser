@@ -36,6 +36,9 @@ describe('with ACCESS_PIN set', () => {
     expect((await server.request('PUT', '/api/config', { body })).status).toBe(401);
     expect((await server.request('DELETE', '/api/config')).status).toBe(401);
     expect(
+      (await server.request('PUT', '/api/language', { body: { language: 'en' } })).status,
+    ).toBe(401);
+    expect(
       (await server.request('GET', '/photos/11111111-2222-4333-8444-555555555555.jpg')).status,
     ).toBe(401);
     expect(

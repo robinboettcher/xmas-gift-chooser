@@ -10,6 +10,7 @@ import gsap from 'gsap';
 import type { Door, Player } from '../../../../core/types';
 import { avatar } from '../../../avatar';
 import { h } from '../../../dom';
+import { attrs, onLanguage, t } from '../../../i18n';
 import { bestGrid, doorTone } from '../../../layout';
 import { BOUNCY, LIVELY, SMOOTH } from '../../fx/spring';
 import type { Variant } from '../../fx/variants';
@@ -36,7 +37,9 @@ export class DoorsMode implements GameMode {
   private ctx!: ModeContext;
   private area!: HTMLElement;
   private readonly camera = h('div', { class: 'camera' });
-  private readonly grid = h('div', { class: 'calendar', role: 'group', 'aria-label': 'Kalender' });
+  private readonly grid = attrs(h('div', { class: 'calendar', role: 'group' }), {
+    'aria-label': (m) => m.common.calendar,
+  });
   private readonly rays = h('div', { class: 'rays', 'aria-hidden': 'true' });
   private readonly flash = h('div', { class: 'flash', 'aria-hidden': 'true' });
   private readonly doors = new Map<number, HTMLElement>();
@@ -63,6 +66,7 @@ export class DoorsMode implements GameMode {
     });
     this.observer = new ResizeObserver(() => this.layout());
     this.observer.observe(el);
+    onLanguage(this.grid, () => this.relabel());
     this.render();
     this.scheduleIdleGlint();
   }
@@ -116,6 +120,20 @@ export class DoorsMode implements GameMode {
     this.layout();
   }
 
+  private label(door: Door, players: readonly Player[]): string {
+    if (door.openedBy === undefined) return t().game.doorLabel(door.number);
+    const name = players.find((p) => p.id === door.openedBy)?.name ?? '';
+    return t().game.doorOpened(door.number, name);
+  }
+
+  /** The language changed: only the labels are rewritten, running animations stay untouched. */
+  private relabel(): void {
+    const players = this.ctx.players();
+    for (const door of this.ctx.game().doors) {
+      this.doors.get(door.number)?.setAttribute('aria-label', this.label(door, players));
+    }
+  }
+
   /** The photo a door shows: the one drawn for it, or the main photo if that was deleted. */
   private photoOf(door: Door, player: Player | undefined): string | undefined {
     return door.photo !== undefined && player?.photos.includes(door.photo)
@@ -147,9 +165,7 @@ export class DoorsMode implements GameMode {
         class: `door door--${doorTone(door.number)}`,
         dataset: { number: door.number },
         role: 'button',
-        'aria-label': open
-          ? `Türchen ${door.number}, geöffnet: ${player?.name ?? ''}`
-          : `Türchen ${door.number}`,
+        'aria-label': this.label(door, players),
         'aria-disabled': open ? 'true' : undefined,
       },
       niche,
@@ -407,6 +423,7 @@ export class DoorsMode implements GameMode {
         this.setAway(show.door);
         door.classList.add('is-open');
         door.setAttribute('aria-disabled', 'true');
+        if (opened) door.setAttribute('aria-label', this.label(opened, this.ctx.players()));
       }, 'lift')
       .add(
         reveal.enter(show.reveal, slotOnScreen, (hero) => {

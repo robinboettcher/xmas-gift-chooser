@@ -8,7 +8,7 @@ An advent calendar for Christmas Eve that decides who unwraps the next present: 
 | :--------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------: |
 | ![A door has opened and shows who is next](docs/screenshot-reveal.jpg) | <img src="docs/screenshot-remote.png" alt="The remote control page on a phone" width="260"> |
 
-The app speaks German. The screenshots show the built-in sample data.
+The app speaks German and English. It starts in the language of the browser, and a switch changes it for all devices at once. The screenshots show the German interface with the built-in sample data.
 
 ## Features
 
@@ -18,6 +18,7 @@ The app speaks German. The screenshots show the built-in sample data.
 - Optional photos. With several photos per person, the calendar shows a different one each time.
 - Remote control in the browser of any phone or tablet (iOS and Android). Nothing to install, several devices at once.
 - Setup inside the app, on the laptop or on the phone. No files to edit.
+- German and English. The switch sits at the top of the setup page and in the menu of the remote.
 - Undo at any time, and nothing is lost when the page is reloaded.
 - Readable from the sofa: large type, strong contrast, safe margins for TVs. Tested with up to 60 doors.
 - Respects "reduce motion": the show turns into a plain crossfade.
@@ -28,18 +29,18 @@ The app speaks German. The screenshots show the built-in sample data.
 - A laptop or PC with [Docker Desktop](https://www.docker.com/products/docker-desktop/) (or Docker Engine with the Compose plugin), connected to the TV, for example with an HDMI cable
 - A current browser on that laptop (Chrome, Edge, Firefox or Safari)
 - A phone or tablet in the same Wi-Fi as the laptop
-- Internet access once, to build the image. The evening itself works offline.
+- Internet access once, to download the app. The evening itself works offline.
 
 ## Quick start
 
-1. Get the code:
+1. Get the files, either with Git or as a ZIP file (**Code → Download ZIP** on GitHub, then unpack it):
 
    ```sh
    git clone https://github.com/robinboettcher/xmas-gift-chooser.git
    cd xmas-gift-chooser
    ```
 
-2. Build and start the app. The first start takes a few minutes.
+2. Start the app in that folder. The first start downloads the ready-made image, which takes a minute or two.
 
    ```sh
    docker compose up -d
@@ -47,7 +48,7 @@ The app speaks German. The screenshots show the built-in sample data.
 
 3. On the laptop, open <http://localhost:8080> and switch to full screen (press `F`).
 4. Connect a phone or tablet: enter the address of the laptop in the box on the page (see [Finding the address of the laptop](#finding-the-address-of-the-laptop)) and scan the QR code that appears.
-5. Enter the people, the number of gifts for each of them and, if you like, photos. Then press **Kalender starten**.
+5. Enter the people, the number of gifts for each of them and, if you like, photos. Then press **Start calendar** (German: **Kalender starten**).
 
 Linux only: the app runs as user 1000 and needs to own its data folder. Before the first start run
 
@@ -65,6 +66,14 @@ Phones cannot reach `localhost`, they need the address of the laptop in your hom
 
 Type it into the address box on the setup page or under the phone symbol. To keep it for good, set `PUBLIC_HOST` (next section).
 
+### The image
+
+`docker compose up -d` uses the image `ghcr.io/robinboettcher/xmas-gift-chooser:latest`. The CI of this repository builds it from `main` for Intel/AMD machines (`amd64`) and for ARM machines such as Macs with Apple silicon or a Raspberry Pi (`arm64`), after all tests and scans have passed. If the image cannot be downloaded, Compose builds it from the source code instead. To always build it yourself:
+
+```sh
+docker compose up -d --build
+```
+
 ## Configuration
 
 Everything works without configuration. To change a default, copy `.env.example` to `.env`, edit it and run `docker compose up -d` again.
@@ -79,16 +88,22 @@ cp .env.example .env
 | `ACCESS_PIN`  | empty   | If set, every device has to enter this PIN once. Recommended as soon as guests share your Wi-Fi.         |
 | `PORT`        | `8080`  | Port on the laptop. Change it only if 8080 is taken; the address then becomes `http://localhost:<port>`. |
 
-People, gift counts and photos live in the folder `data` next to `compose.yaml`. The running game is stored in the browser of the laptop.
+People, gift counts, photos and the chosen language live in the folder `data` next to `compose.yaml`. The running game is stored in the browser of the laptop.
+
+### Language
+
+Every device starts in the language of its browser: German for German browsers, English for all others. As soon as somebody uses the switch (**Deutsch | English** at the top of the setup page, or the last entry in the menu of the remote), that language applies to the TV and to every phone, and it is kept for the next start.
 
 ## How to play
 
-1. Somebody picks a door. On the phone, tap a door and then **Türchen … öffnen**. A single tap never opens a door.
-2. The door opens on the TV and shows who unwraps a present now.
-3. Press **Weiter**. The person who was just drawn picks the next door.
-4. After the last door the calendar says "Frohe Weihnachten!". **Neuer Kalender** starts over with new doors.
+The names of buttons are given in English, with the German ones in brackets.
 
-The menu (`···`) on the remote offers a random door, undo, the list of people and a new calendar. Undo takes back the last door, as often as you like, also while a door is opening.
+1. Somebody picks a door. On the phone, tap a door and then **Open door …** (**Türchen … öffnen**). A single tap never opens a door.
+2. The door opens on the TV and shows who unwraps a present now.
+3. Press **Next** (**Weiter**). The person who was just drawn picks the next door.
+4. After the last door the calendar says "Merry Christmas!" ("Frohe Weihnachten!"). **New calendar** (**Neuer Kalender**) starts over with new doors.
+
+The menu (`···`) on the remote offers a random door, undo, the list of people, a new calendar and the other language. Undo takes back the last door, as often as you like, also while a door is opening.
 
 People, gift counts and photos can be changed during the evening. Changing photos or names keeps the calendar; adding or removing people or gifts starts a new one, after a confirmation.
 
@@ -96,16 +111,16 @@ People, gift counts and photos can be changed during the evening. Changing photo
 
 If the Wi-Fi gives up, the laptop is enough:
 
-| Input                | Effect                            |
-| -------------------- | --------------------------------- |
-| Click on a door      | opens it                          |
-| Arrow keys           | move the marker                   |
-| Digits               | mark the door with that number    |
-| `Enter` or `Space`   | open the marked door, or "Weiter" |
-| `Esc` or `Backspace` | remove the marker                 |
-| `Z`                  | open a random door                |
-| `U`                  | undo                              |
-| `F`                  | full screen on and off            |
+| Input                | Effect                          |
+| -------------------- | ------------------------------- |
+| Click on a door      | opens it                        |
+| Arrow keys           | move the marker                 |
+| Digits               | mark the door with that number  |
+| `Enter` or `Space`   | open the marked door, or "Next" |
+| `Esc` or `Backspace` | remove the marker               |
+| `Z` or `R`           | open a random door              |
+| `U`                  | undo                            |
+| `F`                  | full screen on and off          |
 
 ## Tips for the evening
 
@@ -114,7 +129,7 @@ If the Wi-Fi gives up, the laptop is enough:
 - Laptop: switch off sleep and the screen saver and plug in the charger.
 - Sound: browsers stay silent until the page was clicked or a key was pressed once. Click anywhere on the TV page after opening it. A gold dot on the speaker symbol means the page still waits for that click.
 - Set the TV to a picture mode without overscan ("Just Scan", "1:1" or "PC") if the edges look cut off.
-- Do a test round a day before. **Beispieldaten laden** on the empty setup page fills in six sample people.
+- Do a test round a day before. **Load sample data** (**Beispieldaten laden**) on the empty setup page fills in six sample people.
 
 ## Troubleshooting
 
@@ -130,7 +145,7 @@ If the Wi-Fi gives up, the laptop is enough:
 
 **No sound.** Click once on the TV page, check the speaker symbol at the top right and the volume of laptop and TV. With HDMI, the laptop has to send its sound to the TV.
 
-**The remote says "Der Fernseher ist nicht verbunden".** The TV page is closed or the laptop is asleep. Open <http://localhost:8080> on the laptop again; the game continues where it stopped.
+**The remote says "The TV is not connected" ("Der Fernseher ist nicht verbunden").** The TV page is closed or the laptop is asleep. Open <http://localhost:8080> on the laptop again; the game continues where it stopped.
 
 **The container keeps restarting on Linux.** `docker compose logs` then says that the data folder is not writable. Run `sudo chown -R 1000:1000 data`.
 
@@ -152,7 +167,8 @@ Update to the latest version:
 
 ```sh
 git pull
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 ```
 
 Stop the app:
@@ -161,7 +177,7 @@ Stop the app:
 docker compose down
 ```
 
-Start from scratch: use **Alles zurücksetzen** on the setup page, or stop the app and delete the folder `data`.
+Start from scratch: use **Reset everything** (**Alles zurücksetzen**) on the setup page, or stop the app and delete the folder `data`. The button keeps the chosen language, deleting the folder does not.
 
 ## Development
 
@@ -188,6 +204,7 @@ src/core      rules of the game: draw, state, storage (no DOM)
 src/shared    schemas for config, state and messages, used by client and server
 src/net       API client and WebSocket link
 src/ui        TV page (display), remote, setup and shared parts
+src/ui/i18n   every text of the interface, in German and English
 src/styles    design tokens and styles
 server        HTTP API, photo store, WebSocket relay, security
 ```

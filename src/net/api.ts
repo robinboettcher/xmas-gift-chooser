@@ -1,5 +1,5 @@
 /** Calls of the server API. */
-import type { Config, ConfigInput, ConfigResponse } from '../shared/schema';
+import type { Config, ConfigInput, ConfigResponse, Language } from '../shared/schema';
 
 export class ApiError extends Error {
   constructor(
@@ -70,6 +70,11 @@ export async function deletePhoto(file: string): Promise<void> {
 
 export async function login(pin: string): Promise<void> {
   await call('/api/login', { method: 'POST', ...json({ pin }) });
+}
+
+/** Sets the language for every device. The server tells them all, this one included. */
+export async function putLanguage(language: Language): Promise<void> {
+  await call('/api/language', { method: 'PUT', ...json({ language }) });
 }
 
 export function photoUrl(file: string): string {

@@ -102,11 +102,21 @@ export const LoginSchema = v.strictObject({
   pin: v.pipe(v.string(), v.minLength(1), v.maxLength(LIMITS.maxPinLength)),
 });
 
+/** Languages of the interface. */
+export const LanguageSchema = v.picklist(['de', 'en']);
+export type Language = v.InferOutput<typeof LanguageSchema>;
+
+/** Body of PUT /api/language and content of data/settings.json. */
+export const SettingsSchema = v.strictObject({ language: LanguageSchema });
+export type Settings = v.InferOutput<typeof SettingsSchema>;
+
 /** Response of GET and PUT /api/config. */
 export type ConfigResponse = {
   config: Config | null;
   /** value of PUBLIC_HOST, if set */
   publicHost: string | null;
+  /** language chosen for the party, null until somebody chose one */
+  language: Language | null;
 };
 
 /* ---------- game state (lives on the TV page) ---------- */
@@ -182,6 +192,8 @@ export const ServerMessageSchema = v.variant('type', [
     displays: v.pipe(v.number(), v.integer(), v.minValue(0)),
     remotes: v.pipe(v.number(), v.integer(), v.minValue(0)),
   }),
+  /** somebody switched the language of the interface */
+  v.strictObject({ type: v.literal('language'), language: LanguageSchema }),
 ]);
 export type ServerMessage = v.InferOutput<typeof ServerMessageSchema>;
 

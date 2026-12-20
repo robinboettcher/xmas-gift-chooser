@@ -4,6 +4,7 @@ import { isFinished, lastDrawn, remainingFor } from '../../core/game';
 import type { GameState, Player } from '../../core/types';
 import { avatar } from '../avatar';
 import { h } from '../dom';
+import { attrs } from '../i18n';
 import { icon } from '../icons';
 import { progressText, remainingText } from '../text';
 import type { ParticleField } from './fx/particles';
@@ -23,12 +24,15 @@ export class Sidebar {
     private readonly particles: ParticleField,
     private readonly sound: Sound,
   ) {
-    this.el = h(
-      'aside',
-      { class: 'sidebar', 'aria-label': 'Mitspieler' },
-      h('div', { class: 'sidebar__people' }, this.highlight, this.list),
-      this.extra,
-      this.progress,
+    this.el = attrs(
+      h(
+        'aside',
+        { class: 'sidebar' },
+        h('div', { class: 'sidebar__people' }, this.highlight, this.list),
+        this.extra,
+        this.progress,
+      ),
+      { 'aria-label': (m) => m.common.players },
     );
   }
 

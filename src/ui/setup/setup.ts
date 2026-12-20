@@ -7,8 +7,9 @@ import { LIMITS, type Config, type ConfigInput } from '../../shared/schema';
 import { avatar } from '../avatar';
 import { confirmDialog } from '../dialog';
 import { clear, h, replace } from '../dom';
+import { onLanguage, t, tx } from '../i18n';
 import { icon } from '../icons';
-import { photoHint, summaryText } from '../text';
+import { languageSwitch } from '../language-switch';
 import { squarePhoto } from './image';
 
 type DraftPhoto = { kind: 'stored'; file: string } | { kind: 'pending'; blob: Blob; url: string };
@@ -106,12 +107,12 @@ export function createSetup(options: SetupOptions): SetupView {
   }
 
   function nameError(player: DraftPlayer): string {
-    if (player.name.trim() === '') return 'Bitte einen Namen eintragen';
+    if (player.name.trim() === '') return t().setup.nameMissing;
     return '';
   }
 
   function listError(): string {
-    if (players.length < LIMITS.minPlayers) return 'Bitte mindestens zwei Personen eintragen';
+    if (players.length < LIMITS.minPlayers) return t().setup.tooFewPeople;
     return '';
   }
 
@@ -130,22 +131,22 @@ export function createSetup(options: SetupOptions): SetupView {
     'button',
     { class: 'button button--add', type: 'button', onclick: addPerson },
     icon('plus'),
-    'Person hinzufügen',
+    tx((m) => m.setup.addPerson),
   );
   const sampleButton = h(
     'button',
     { class: 'button button--quiet', type: 'button', onclick: loadSamples },
-    'Beispieldaten laden',
+    tx((m) => m.setup.loadSamples),
   );
   const resetButton = h(
     'button',
     { class: 'button button--quiet button--danger-text', type: 'button', onclick: resetAll },
-    'Alles zurücksetzen',
+    tx((m) => m.setup.resetAll),
   );
   const backButton = h(
     'button',
     { class: 'button button--large', type: 'button', onclick: () => options.onBack() },
-    'Zurück zum Spiel',
+    tx((m) => m.setup.back),
   );
   const saveButton = h('button', {
     class: 'button button--primary button--large',
@@ -162,11 +163,20 @@ export function createSetup(options: SetupOptions): SetupView {
       h(
         'header',
         { class: 'setup__header' },
-        h('h1', { class: 'setup__title', id: 'setup-title' }, 'Wer feiert mit?'),
+        h(
+          'div',
+          { class: 'setup__heading' },
+          h(
+            'h1',
+            { class: 'setup__title', id: 'setup-title' },
+            tx((m) => m.setup.title),
+          ),
+          languageSwitch(() => options.onPinRequired()),
+        ),
         h(
           'p',
           { class: 'setup__lead' },
-          'Trage alle ein, die Geschenke auspacken, und wie viele Geschenke jede Person bekommt. Fotos sind freiwillig.',
+          tx((m) => m.setup.lead),
         ),
       ),
       options.intro ?? null,
@@ -195,7 +205,7 @@ export function createSetup(options: SetupOptions): SetupView {
 
   /** Updates everything that depends on the draft but does not rebuild inputs. */
   function refresh(): void {
-    summary.textContent = summaryText(players.length, totalDoors());
+    summary.textContent = t().setup.summary(players.length, totalDoors());
     listMessage.textContent = showErrors ? listError() : '';
     addButton.disabled = busy || players.length >= LIMITS.maxPlayers;
     sampleButton.hidden = config !== null;
@@ -205,10 +215,10 @@ export function createSetup(options: SetupOptions): SetupView {
     saveButton.disabled = busy;
     if (!busy) {
       saveButton.textContent = !gameRunning
-        ? 'Kalender starten'
+        ? t().setup.start
         : isStructural()
-          ? 'Neuen Kalender starten'
-          : 'Speichern';
+          ? t().setup.startNew
+          : t().setup.save;
     }
     el.classList.toggle('is-busy', busy);
   }
@@ -220,6 +230,7 @@ export function createSetup(options: SetupOptions): SetupView {
   }
 
   function personCard(player: DraftPlayer, index: number): HTMLElement {
+    const words = t().setup;
     const error = h('p', { class: 'field-error', role: 'alert' });
     const portrait = h('div', { class: 'person__portrait' });
     const strip = h('div', { class: 'person__photos' });
@@ -227,12 +238,12 @@ export function createSetup(options: SetupOptions): SetupView {
     const count = h('output', { class: 'stepper__value', 'aria-live': 'polite' });
     const fewer = h(
       'button',
-      { class: 'stepper__button', type: 'button', 'aria-label': 'Ein Geschenk weniger' },
+      { class: 'stepper__button', type: 'button', 'aria-label': words.fewerGifts },
       icon('minus'),
     );
     const more = h(
       'button',
-      { class: 'stepper__button', type: 'button', 'aria-label': 'Ein Geschenk mehr' },
+      { class: 'stepper__button', type: 'button', 'aria-label': words.moreGifts },
       icon('plus'),
     );
 
@@ -241,8 +252,8 @@ export function createSetup(options: SetupOptions): SetupView {
       type: 'text',
       value: player.name,
       maxlength: String(LIMITS.maxNameLength),
-      placeholder: 'Name',
-      'aria-label': `Name von Person ${index + 1}`,
+      placeholder: words.name,
+      'aria-label': words.nameOfPerson(index + 1),
       autocomplete: 'off',
       autocapitalize: 'words',
       spellcheck: 'false',
@@ -280,7 +291,7 @@ export function createSetup(options: SetupOptions): SetupView {
       count.textContent = String(player.gifts);
       fewer.disabled = player.gifts <= LIMITS.minGifts;
       more.disabled = player.gifts >= LIMITS.maxGifts;
-      hint.textContent = photoHint(player.photos.length, player.gifts);
+      hint.textContent = words.photoHint(player.photos.length, player.gifts);
     }
 
     function step(delta: number): void {
@@ -301,8 +312,8 @@ export function createSetup(options: SetupOptions): SetupView {
             class: `thumb ${isMain ? 'thumb--main' : ''}`,
             type: 'button',
             'aria-pressed': String(isMain),
-            'aria-label': isMain ? 'Hauptfoto' : 'Als Hauptfoto verwenden',
-            title: isMain ? 'Hauptfoto' : 'Als Hauptfoto verwenden',
+            'aria-label': isMain ? words.mainPhoto : words.useAsMainPhoto,
+            title: isMain ? words.mainPhoto : words.useAsMainPhoto,
           },
           h('img', { src: photoSourceUrl(photo), alt: '', draggable: 'false' }),
         );
@@ -315,7 +326,7 @@ export function createSetup(options: SetupOptions): SetupView {
         });
         const remove = h(
           'button',
-          { class: 'thumb__remove', type: 'button', 'aria-label': 'Foto entfernen' },
+          { class: 'thumb__remove', type: 'button', 'aria-label': words.removePhoto },
           icon('close'),
         );
         remove.addEventListener('click', () => {
@@ -327,9 +338,9 @@ export function createSetup(options: SetupOptions): SetupView {
         strip.append(h('div', { class: 'thumb-wrap' }, choose, remove));
       });
       const full = player.photos.length >= LIMITS.maxPhotosPerPlayer;
-      strip.append(photoPicker('Fotos wählen', 'image', false, full));
+      strip.append(photoPicker(words.choosePhotos, 'image', false, full));
       if (options.variant === 'remote' || window.matchMedia('(pointer: coarse)').matches) {
-        strip.append(photoPicker('Foto aufnehmen', 'camera', true, full));
+        strip.append(photoPicker(words.takePhoto, 'camera', true, full));
       }
       updatePortrait();
       updateGifts();
@@ -359,7 +370,7 @@ export function createSetup(options: SetupOptions): SetupView {
         'button',
         { class: 'thumb thumb--add', type: 'button', disabled, 'aria-label': label, title: label },
         icon(symbol),
-        h('span', { class: 'thumb__label' }, capture ? 'Kamera' : 'Fotos'),
+        h('span', { class: 'thumb__label' }, capture ? words.camera : words.photos),
       );
       button.addEventListener('click', () => input.click());
       return h('div', { class: 'thumb-wrap' }, button, input);
@@ -369,7 +380,7 @@ export function createSetup(options: SetupOptions): SetupView {
       let failed = 0;
       for (const file of files) {
         if (player.photos.length >= LIMITS.maxPhotosPerPlayer) {
-          message.textContent = `Höchstens ${LIMITS.maxPhotosPerPlayer} Fotos pro Person.`;
+          message.textContent = t().setup.tooManyPhotos(LIMITS.maxPhotosPerPlayer);
           break;
         }
         try {
@@ -381,12 +392,7 @@ export function createSetup(options: SetupOptions): SetupView {
       }
       updatePhotos();
       touch();
-      if (failed > 0) {
-        message.textContent =
-          failed === 1
-            ? 'Ein Bild konnte nicht gelesen werden.'
-            : `${failed} Bilder konnten nicht gelesen werden.`;
-      }
+      if (failed > 0) message.textContent = t().setup.unreadable(failed);
     }
 
     const remove = h(
@@ -394,8 +400,8 @@ export function createSetup(options: SetupOptions): SetupView {
       {
         class: 'person__remove',
         type: 'button',
-        'aria-label': 'Person entfernen',
-        title: 'Entfernen',
+        'aria-label': words.removePerson,
+        title: words.remove,
       },
       icon('trash'),
     );
@@ -422,10 +428,10 @@ export function createSetup(options: SetupOptions): SetupView {
       h(
         'div',
         { class: 'person__gifts' },
-        h('span', { class: 'person__label' }, 'Geschenke'),
+        h('span', { class: 'person__label' }, words.gifts),
         h(
           'div',
-          { class: 'stepper', role: 'group', 'aria-label': 'Anzahl der Geschenke' },
+          { class: 'stepper', role: 'group', 'aria-label': words.giftCount },
           fewer,
           count,
           more,
@@ -453,16 +459,16 @@ export function createSetup(options: SetupOptions): SetupView {
     const hasInput = players.some((p) => p.name.trim() !== '' || p.photos.length > 0);
     if (hasInput) {
       const ok = await confirmDialog({
-        title: 'Beispieldaten laden?',
-        message: 'Die bisherigen Einträge werden ersetzt.',
-        confirm: 'Ersetzen',
+        title: t().setup.samplesTitle,
+        message: t().setup.samplesText,
+        confirm: t().setup.replace,
       });
       if (!ok) return;
     }
     releasePhotos(players);
     players = Array.from({ length: SAMPLE_PEOPLE }, (_, i) => ({
       key: nextKey++,
-      name: `Person ${i + 1}`,
+      name: t().setup.samplePerson(i + 1),
       gifts: SAMPLE_GIFTS,
       photos: [],
     }));
@@ -473,13 +479,13 @@ export function createSetup(options: SetupOptions): SetupView {
 
   async function resetAll(): Promise<void> {
     const ok = await confirmDialog({
-      title: 'Alles zurücksetzen?',
-      message: 'Alle Personen, alle Fotos und der laufende Kalender werden gelöscht.',
-      confirm: 'Alles löschen',
+      title: t().setup.resetTitle,
+      message: t().setup.resetText,
+      confirm: t().setup.deleteAll,
       danger: true,
     });
     if (!ok) return;
-    setBusy(true, 'Lösche …');
+    setBusy(true, t().setup.deleting);
     try {
       await resetEverything();
       dirty = false;
@@ -505,14 +511,14 @@ export function createSetup(options: SetupOptions): SetupView {
     const status = error instanceof ApiError ? error.status : -1;
     message.textContent =
       status === 0
-        ? 'Der Laptop ist gerade nicht erreichbar. Bitte noch einmal versuchen.'
+        ? t().setup.offline
         : status === 429
-          ? 'Das ging zu schnell. Bitte kurz warten und noch einmal versuchen.'
+          ? t().setup.tooFast
           : status === 413
-            ? 'Ein Foto ist zu groß.'
+            ? t().setup.photoTooLarge
             : status === 415 || status === 409
-              ? 'Ein Foto konnte nicht gespeichert werden.'
-              : 'Das Speichern hat nicht geklappt. Bitte noch einmal versuchen.';
+              ? t().setup.photoNotSaved
+              : t().setup.saveFailed;
   }
 
   function toInput(source: readonly DraftPlayer[]): ConfigInput {
@@ -538,15 +544,14 @@ export function createSetup(options: SetupOptions): SetupView {
     }
     if (gameRunning && isStructural()) {
       const ok = await confirmDialog({
-        title: 'Neuen Kalender starten?',
-        message:
-          'Du hast Personen oder Geschenke geändert. Dafür beginnt ein neuer Kalender, alle geöffneten Türchen werden wieder geschlossen.',
-        confirm: 'Neuen Kalender starten',
+        title: t().game.newGameTitle,
+        message: t().setup.structuralText,
+        confirm: t().setup.startNew,
       });
       if (!ok) return;
     }
 
-    setBusy(true, 'Speichere …');
+    setBusy(true, t().setup.saving);
     try {
       // 1. people and the photos that already exist
       let saved = await putConfig(toInput(players));
@@ -558,7 +563,7 @@ export function createSetup(options: SetupOptions): SetupView {
       );
       let done = 0;
       for (const { draft, photo } of pending) {
-        saveButton.textContent = `Lade Fotos hoch (${++done} von ${pending.length}) …`;
+        saveButton.textContent = t().setup.uploading(++done, pending.length);
         if (draft.id === undefined) continue;
         const file = await uploadPhoto(draft.id, photo.blob);
         URL.revokeObjectURL(photo.url);
@@ -591,6 +596,12 @@ export function createSetup(options: SetupOptions): SetupView {
   }
 
   load(config);
+
+  // the cards are rebuilt in the new language, the draft stays as it is
+  onLanguage(el, () => {
+    message.textContent = '';
+    renderList();
+  });
 
   return {
     el,
