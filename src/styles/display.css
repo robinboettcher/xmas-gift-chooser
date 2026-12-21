@@ -8,6 +8,8 @@
   position: fixed;
   inset: 0;
   display: grid;
+  /* the column never grows with its content: a long status line must not push the page wider */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
   gap: 1.5rem;
   padding: 5vh 5vw;
@@ -625,7 +627,8 @@
 
 /* scrim and content are separate layers, the particles fall in between */
 .reveal,
-.finale {
+.finale,
+.pause {
   display: contents;
 }
 
@@ -773,7 +776,21 @@
   line-height: 1.25;
 }
 
-.reveal__next {
+/* who passed for this door, between the number and the photo */
+.reveal__note {
+  margin-top: -1rem;
+  margin-bottom: 1.5rem;
+  color: var(--muted);
+  font-size: 1.75rem;
+  line-height: 1.25;
+}
+
+.reveal__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
   margin-top: 2rem;
 }
 
@@ -829,6 +846,54 @@
 .finale__actions {
   display: flex;
   gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+/* ---------- break ---------- */
+
+/* covers the calendar completely: nothing behind it asks to be clicked */
+.pause__scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background:
+    radial-gradient(ellipse 60% 55% at 50% 44%, rgb(224 169 59 / 0.1) 0, transparent 70%),
+    radial-gradient(ellipse 120% 90% at 50% 110%, #1b2c57 0, var(--night) 65%);
+}
+
+.pause__content {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  padding: 5vh 5vw;
+  text-align: center;
+}
+
+.pause__title {
+  font-family: var(--font-display);
+  font-weight: var(--font-display-weight);
+  font-size: 11rem;
+  line-height: 1;
+  letter-spacing: var(--font-display-tracking);
+}
+
+.pause__text {
+  font-size: 3rem;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.pause__progress {
+  color: var(--muted);
+  font-size: 2rem;
+}
+
+.pause__content .button {
   margin-top: 1.5rem;
 }
 

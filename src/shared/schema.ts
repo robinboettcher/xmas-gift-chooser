@@ -144,6 +144,13 @@ export const GameStateSchema = v.strictObject({
   sound: v.boolean(),
   /** false hides how many gifts everybody has left, for more suspense; missing means shown */
   counts: v.optional(v.boolean()),
+  /**
+   * People who were drawn for the door in `reveal` but passed, because they
+   * are not in the room. They keep their gift; the door was drawn again.
+   */
+  passed: v.optional(v.pipe(v.array(PlayerId), v.maxLength(LIMITS.maxPlayers))),
+  /** true while the party takes a break and the TV shows the pause picture */
+  paused: v.optional(v.boolean()),
 });
 export type GameState = v.InferOutput<typeof GameStateSchema>;
 
@@ -161,6 +168,10 @@ export const CommandSchema = v.variant('type', [
   v.strictObject({ type: v.literal('newGame') }),
   /** shows or hides how many gifts everybody has left */
   v.strictObject({ type: v.literal('counts'), shown: v.boolean() }),
+  /** the person in the reveal is not there: the door is drawn again for somebody else */
+  v.strictObject({ type: v.literal('pass') }),
+  /** starts or ends a break */
+  v.strictObject({ type: v.literal('pause'), on: v.boolean() }),
 ]);
 export type Command = v.InferOutput<typeof CommandSchema>;
 

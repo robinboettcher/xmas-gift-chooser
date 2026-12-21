@@ -3,7 +3,7 @@
  * sends and turns taps into commands. It stores nothing and decides nothing:
  * the TV page checks every command itself.
  */
-import { findDoor, isFinished, showsCounts, unwrappedBy } from '../../core/game';
+import { canPass, findDoor, isFinished, isPaused, showsCounts, unwrappedBy } from '../../core/game';
 import type { Config, Door, GameState, Player } from '../../core/types';
 import { ApiError, getConfig } from '../../net/api';
 import { createLink, type Link, type LinkStatus } from '../../net/link';
@@ -17,10 +17,10 @@ import { chooseLanguage } from '../language-switch';
 import { doorTone, remoteGrid } from '../layout';
 import { pinScreen } from '../pin';
 import { createSetup, type SetupView } from '../setup/setup';
-import { afterwardsText, statusLine } from '../text';
+import { afterwardsText, nameOf, progressText, statusLine } from '../text';
 import { keepAwake } from '../wake-lock';
 
-type Panel = 'offline' | 'tv-setup' | 'calendar' | 'opening' | 'reveal' | 'finale';
+type Panel = 'offline' | 'tv-setup' | 'calendar' | 'paused' | 'opening' | 'reveal' | 'finale';
 
 export class RemoteApp {
   private config: Config | null = null;
@@ -39,6 +39,7 @@ export class RemoteApp {
   private readonly menuButton: HTMLButtonElement;
   private readonly menu = h('div', { class: 'r-menu', hidden: true, role: 'menu' });
   private readonly countsLabel = document.createTextNode('');
+  private readonly pauseLabel = document.createTextNode('');
   private readonly status = h('h1', { class: 'r-status', 'aria-live': 'polite' });
   private readonly body = h('main', { class: 'r-body' });
   private readonly grid = attrs(h('div', { class: 'r-calendar', role: 'group' }), {
@@ -269,6 +270,10 @@ export class RemoteApp {
         tx((m) => m.common.undo),
         () => this.send({ type: 'undo' }),
       ),
+      // dinner is ready: the TV shows a calm picture until the party continues
+      item(this.pauseLabel, () =>
+        this.send({ type: 'pause', on: !(this.game ? isPaused(this.game) : false) }),
+      ),
       item(
         tx((m) => m.common.players),
         () => this.openSetup(false),
@@ -290,9 +295,11 @@ export class RemoteApp {
   }
 
   private toggleMenu(open = this.menu.hidden): void {
-    // the entry names what a tap would do right now
+    // the entries name what a tap would do right now
     const shown = this.game ? showsCounts(this.game) : true;
     this.countsLabel.data = shown ? t().remote.hideGifts : t().remote.showGifts;
+    const paused = this.game ? isPaused(this.game) : false;
+    this.pauseLabel.data = paused ? t().common.resume : t().common.pause;
     this.menu.hidden = !open;
     this.menuButton.setAttribute('aria-expanded', String(open));
   }
@@ -319,6 +326,7 @@ export class RemoteApp {
     if (snapshot.phase === 'opening') return 'opening';
     if (snapshot.phase === 'reveal') return 'reveal';
     if (snapshot.phase === 'finale') return 'finale';
+    if (snapshot.phase === 'idle' && isPaused(snapshot.game)) return 'paused';
     return 'calendar';
   }
 
@@ -351,6 +359,18 @@ export class RemoteApp {
       );
     } else if (panel === 'reveal') {
       this.renderReveal();
+    } else if (panel === 'paused') {
+      const game = this.game;
+      replace(
+        this.body,
+        h(
+          'section',
+          { class: 'r-panel' },
+          h('h1', { class: 'r-panel__title r-panel__title--big' }, t().common.pause),
+          h('p', { class: 'r-panel__text' }, t().remote.pausedText),
+          game && showsCounts(game) ? h('p', { class: 'r-panel__note' }, progressText(game)) : null,
+        ),
+      );
     } else if (panel === 'finale') {
       replace(
         this.body,
@@ -489,12 +509,36 @@ export class RemoteApp {
       door?.photo !== undefined && player?.photos.includes(door.photo)
         ? door.photo
         : player?.photos[0];
+    const passed = game.passed ?? [];
+    let pass: HTMLElement | null = null;
+    if (canPass(game)) {
+      // the person is not in the room: somebody else is drawn for this door
+      const button = h(
+        'button',
+        { class: 'button r-pass__button', type: 'button' },
+        t().common.pass,
+      );
+      button.addEventListener('click', () => this.send({ type: 'pass' }));
+      pass = h(
+        'div',
+        { class: 'r-pass' },
+        button,
+        h('p', { class: 'r-pass__hint' }, t().remote.passHint),
+      );
+    }
     replace(
       this.body,
       h(
         'section',
         { class: 'r-panel r-panel--reveal' },
         h('p', { class: 'r-panel__eyebrow' }, t().game.doorLabel(number)),
+        passed.length > 0
+          ? h(
+              'p',
+              { class: 'r-panel__note' },
+              t().game.sitsOut(passed.map((id) => nameOf(this.players, id))),
+            )
+          : null,
         avatar(player?.name ?? '', Math.max(0, index), photo, 'avatar--remote-hero'),
         h('h1', { class: 'r-panel__name' }, player?.name ?? ''),
         h('p', { class: 'r-panel__text' }, t().game.unwraps),
@@ -502,6 +546,7 @@ export class RemoteApp {
         showsCounts(game)
           ? h('p', { class: 'r-panel__note' }, afterwardsText(game, this.players, number))
           : null,
+        pass,
       ),
     );
   }
@@ -524,6 +569,9 @@ export class RemoteApp {
     } else if (this.panel === 'reveal') {
       label = t().common.next;
       this.actionCommand = () => this.send({ type: 'next' });
+    } else if (this.panel === 'paused') {
+      label = t().common.resume;
+      this.actionCommand = () => this.send({ type: 'pause', on: false });
     } else if (this.panel === 'finale') {
       label = t().common.viewCalendar;
       this.actionCommand = () => this.send({ type: 'next' });

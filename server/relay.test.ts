@@ -95,6 +95,9 @@ describe('relay', () => {
       { type: 'random' },
       { type: 'counts', shown: false },
       { type: 'counts', shown: true },
+      { type: 'pass' },
+      { type: 'pause', on: true },
+      { type: 'pause', on: false },
       { type: 'newGame' },
     ];
     for (const command of commands) remote.send(JSON.stringify(command));
@@ -125,6 +128,39 @@ describe('relay', () => {
     });
   });
 
+  it('passes on a state with a break', async () => {
+    const { display, toRemote } = await pair();
+    const paused = { ...snapshot, game: { ...snapshot.game, paused: true } };
+    display.send(JSON.stringify({ type: 'state', snapshot: paused }));
+    expect(await toRemote.waitFor((m) => m.type === 'state')).toEqual({
+      type: 'state',
+      snapshot: paused,
+    });
+  });
+
+  it('passes on a state with people who passed for the door in the reveal', async () => {
+    const { display, toRemote } = await pair();
+    const first = '00000000-0000-4000-8000-000000000001';
+    const second = '00000000-0000-4000-8000-000000000002';
+    const passed = {
+      ...snapshot,
+      phase: 'reveal',
+      selected: null,
+      game: {
+        ...snapshot.game,
+        doors: [{ number: 2 }, { number: 1, openedBy: second }],
+        history: [1],
+        reveal: 1,
+        passed: [first],
+      },
+    };
+    display.send(JSON.stringify({ type: 'state', snapshot: passed }));
+    expect(await toRemote.waitFor((m) => m.type === 'state')).toEqual({
+      type: 'state',
+      snapshot: passed,
+    });
+  });
+
   it('drops messages that do not match the schema', async () => {
     const { display, remote, toDisplay, toRemote } = await pair();
     const fromRemote: unknown[] = [
@@ -136,6 +172,9 @@ describe('relay', () => {
       { type: 'shutdown' },
       { type: 'counts' },
       { type: 'counts', shown: 'no' },
+      { type: 'pass', door: 3 },
+      { type: 'pause' },
+      { type: 'pause', on: 1 },
       { type: 'state', snapshot },
       { type: 'configChanged' },
       { type: 'presence', displays: 5, remotes: 5 },

@@ -20,6 +20,9 @@ export const en: Messages = {
     newCalendar: 'New calendar',
     viewCalendar: 'View calendar',
     laptopOffline: 'The laptop cannot be reached right now.',
+    pass: 'Skip',
+    pause: 'Break',
+    resume: 'Continue',
   },
 
   game: {
@@ -48,6 +51,11 @@ export const en: Messages = {
     newGameText: 'All opened doors will be closed again.',
     merryChristmas: 'Merry Christmas!',
     allUnwrappedSentence: 'All gifts are unwrapped.',
+    sitsOut: (names) =>
+      names.length === 1
+        ? `${names[0]} sits this one out`
+        : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} sit this one out`,
+    pausedText: 'We will be right back.',
   },
 
   display: {
@@ -59,6 +67,7 @@ export const en: Messages = {
     hideGifts: 'Hide the list of gifts',
     showGifts: 'Show the list of gifts',
     randomKey: 'R',
+    passKey: 'S',
     setupOnPhone: 'Rather set things up on a phone or tablet?',
     connectRemote: 'Connect a remote',
     phoneAsRemote: 'Phone or tablet as a remote',
@@ -171,5 +180,7 @@ export const en: Messages = {
     editPlayers: 'Edit players',
     hideGifts: 'Hide the gift list on the TV',
     showGifts: 'Show the gift list on the TV',
+    passHint: 'Not in the room? Then the door is drawn again.',
+    pausedText: 'The TV shows the break picture.',
   },
 };

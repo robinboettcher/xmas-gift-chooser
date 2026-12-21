@@ -1,12 +1,13 @@
 /**
  * The large reveal: door number, round photo, name in very large type.
  * The photo flies in from the niche of the door and back again along the
- * same path. The reveal stays until somebody continues.
+ * same path. The reveal stays until somebody continues. If the person is
+ * not in the room, the door is drawn again and the reveal changes its person.
  */
 import gsap from 'gsap';
 import { avatar } from '../avatar';
-import { h, replace } from '../dom';
-import { t, tx } from '../i18n';
+import { h, prefersReducedMotion, replace } from '../dom';
+import { attrs, t, tx } from '../i18n';
 import { LIVELY, SMOOTH } from './fx/spring';
 
 export interface RevealContent {
@@ -14,9 +15,12 @@ export interface RevealContent {
   name: string;
   photo: string | undefined;
   colorIndex: number;
-  /** e.g. "Danach warten noch 2 Geschenke auf …" */
   /** how many gifts are left for the person; empty while the party hides that */
   afterwards: string;
+  /** who passed for this door before, e.g. "Person 3 setzt aus"; mostly empty */
+  note: string;
+  /** somebody else could unwrap this gift instead */
+  canPass: boolean;
 }
 
 export interface Box {
@@ -53,6 +57,7 @@ export class Reveal {
   private readonly scrim = h('div', { class: 'reveal__scrim' });
   private readonly content: HTMLElement;
   private readonly door = h('p', { class: 'reveal__door' });
+  private readonly note = h('p', { class: 'reveal__note' });
   private readonly hero = h('div', { class: 'reveal__hero' });
   private readonly halo = h('div', { class: 'reveal__halo' });
   private readonly photo = h('div', { class: 'reveal__photo' });
@@ -70,26 +75,44 @@ export class Reveal {
   );
   private readonly extra = h('p', { class: 'reveal__extra' });
   private readonly next: HTMLButtonElement;
+  private readonly pass: HTMLButtonElement;
+  private readonly actions: HTMLElement;
   private letters: HTMLElement[] = [];
   private breathing: gsap.core.Tween | null = null;
+  private swapping: gsap.core.Timeline | null = null;
 
-  constructor(onNext: () => void) {
+  constructor(handlers: { onNext(): void; onPass(): void }) {
     this.next = h(
       'button',
       { class: 'button button--primary button--large reveal__next', type: 'button' },
       tx((m) => m.common.next),
     );
-    this.next.addEventListener('click', onNext);
+    this.next.addEventListener('click', handlers.onNext);
+    this.pass = attrs(
+      h(
+        'button',
+        { class: 'button button--large reveal__pass', type: 'button' },
+        tx((m) => m.common.pass),
+      ),
+      { title: (m) => `${m.remote.passHint} (${m.display.passKey})` },
+    );
+    this.pass.addEventListener('click', () => {
+      handlers.onPass();
+      // Enter and Space belong to "Weiter" again
+      this.focusNext();
+    });
+    this.actions = h('div', { class: 'reveal__actions' }, this.pass, this.next);
     this.hero.append(this.halo, this.photo, this.ring);
     this.content = h(
       'div',
       { class: 'reveal__content', role: 'dialog', 'aria-modal': 'true' },
       this.door,
+      this.note,
       this.hero,
       this.name,
       this.line,
       this.extra,
-      this.next,
+      this.actions,
     );
     this.el = h('div', { class: 'reveal', hidden: true }, this.scrim, this.content);
   }
@@ -99,7 +122,7 @@ export class Reveal {
   }
 
   private get texts(): HTMLElement[] {
-    return [this.door, this.line, this.extra, this.next];
+    return [this.door, this.note, this.line, this.extra, this.actions];
   }
 
   /** The wrapper has no box of its own (display: contents), these two have. */
@@ -124,8 +147,11 @@ export class Reveal {
   /** Writes the lines around the name, also again after the language changed. */
   relabel(content: RevealContent): void {
     this.door.textContent = t().game.doorLabel(content.door);
+    this.note.textContent = content.note;
+    this.note.hidden = content.note === '';
     this.extra.textContent = content.afterwards;
     this.extra.hidden = content.afterwards === '';
+    this.pass.hidden = !content.canPass;
     this.content.setAttribute('aria-label', t().game.revealLabel(content.door, content.name));
   }
 
@@ -174,7 +200,61 @@ export class Reveal {
       .fromTo(this.layers, { opacity: 0 }, { opacity: 1, duration: 0.4, ease: 'power1.out' });
   }
 
+  /**
+   * Somebody else takes over the door: photo, name and lines of the standing
+   * reveal change, everything else stays where it is.
+   */
+  swap(content: RevealContent): void {
+    this.finishSwap();
+    if (prefersReducedMotion()) {
+      this.fill(content);
+      this.fit();
+      return;
+    }
+    const lines = [this.note, this.line, this.extra];
+    const stagger = Math.min(0.045, 0.6 / Math.max(1, Array.from(content.name).length));
+    const timeline = gsap.timeline({
+      onComplete: () => {
+        if (this.swapping === timeline) this.swapping = null;
+      },
+    });
+    this.swapping = timeline;
+    timeline
+      .to([this.photo, this.name, ...lines], { opacity: 0, duration: 0.22, ease: 'power1.in' })
+      .to(this.photo, { scale: 0.86, duration: 0.22, ease: 'power1.in' }, 0)
+      .add(() => {
+        this.fill(content);
+        this.fit();
+        gsap.set(this.name, { opacity: 1 });
+        gsap.set(this.letters, { opacity: 0, yPercent: 55, rotation: 6 });
+      })
+      // a tween that starts with nothing to do, so the new letters exist when it is built
+      .add(() => {
+        gsap.to(this.letters, {
+          opacity: 1,
+          yPercent: 0,
+          rotation: 0,
+          duration: 0.5,
+          ease: 'back.out(1.6)',
+          stagger,
+        });
+      })
+      .to(this.photo, { opacity: 1, scale: 1, duration: 0.45, ease: 'back.out(1.5)' })
+      .to(lines, { opacity: 1, duration: 0.35, ease: 'power1.out' }, '<0.1');
+  }
+
+  /** Jumps to the end of a running change of person. */
+  private finishSwap(): void {
+    const timeline = this.swapping;
+    if (!timeline) return;
+    this.swapping = null;
+    timeline.progress(1);
+    gsap.killTweensOf(this.letters);
+    gsap.set(this.letters, { clearProps: 'all' });
+  }
+
   fadeOut(): gsap.core.Timeline {
+    this.finishSwap();
     this.stopBreathing();
     return gsap
       .timeline()
@@ -235,14 +315,14 @@ export class Reveal {
         { y: 0, opacity: 1, duration: 0.6, ease: SMOOTH.ease, stagger: 0.12 },
         'name+=0.35',
       )
-      .to(this.next, { opacity: 1, duration: 0.4, ease: 'power1.out' }, 'name+=0.9');
+      .to(this.actions, { opacity: 1, duration: 0.4, ease: 'power1.out' }, 'name+=0.9');
     return timeline;
   }
 
   /** Quiet motion while the reveal stands: the ring breathes. */
   hold(): void {
     this.stopBreathing();
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (prefersReducedMotion()) return;
     this.breathing = gsap.to([this.ring, this.halo], {
       scale: 1.035,
       duration: 2.2,
@@ -254,6 +334,7 @@ export class Reveal {
 
   /** The way back: text leaves, the photo returns to its niche. */
   exit(to: Box): gsap.core.Timeline {
+    this.finishSwap();
     this.stopBreathing();
     const from = this.heroBox();
     return gsap
@@ -279,11 +360,14 @@ export class Reveal {
 
   /** Hides the reveal and clears all animation leftovers. */
   reset(): void {
+    this.swapping?.kill();
+    this.swapping = null;
     this.stopBreathing();
     const parts = [
       this.content,
       this.scrim,
       this.hero,
+      this.photo,
       this.halo,
       this.ring,
       this.name,
