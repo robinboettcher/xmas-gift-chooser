@@ -18,6 +18,7 @@ import { doorTone, remoteGrid } from '../layout';
 import { pinScreen } from '../pin';
 import { createSetup, type SetupView } from '../setup/setup';
 import { afterwardsText, statusLine } from '../text';
+import { keepAwake } from '../wake-lock';
 
 type Panel = 'offline' | 'tv-setup' | 'calendar' | 'opening' | 'reveal' | 'finale';
 
@@ -99,7 +100,7 @@ export class RemoteApp {
       this.panel = null;
       this.render();
     });
-    this.keepAwake();
+    keepAwake();
 
     this.link = createLink('remote', {
       onMessage: (message) => this.onMessage(message),
@@ -116,27 +117,6 @@ export class RemoteApp {
     });
 
     void this.loadConfig();
-  }
-
-  /* ---------- keep the screen on ---------- */
-
-  private keepAwake(): void {
-    // Only available on https and localhost. The README explains the manual way.
-    const wakeLock = (navigator as Navigator & { wakeLock?: WakeLock }).wakeLock;
-    if (!wakeLock) return;
-    let sentinel: WakeLockSentinel | null = null;
-    const request = (): void => {
-      if (sentinel !== null || document.visibilityState !== 'visible') return;
-      wakeLock
-        .request('screen')
-        .then((lock) => {
-          sentinel = lock;
-          lock.addEventListener('release', () => (sentinel = null));
-        })
-        .catch(() => undefined);
-    };
-    document.addEventListener('pointerdown', request);
-    document.addEventListener('visibilitychange', request);
   }
 
   /* ---------- configuration ---------- */

@@ -28,6 +28,7 @@ import { icon, type IconName } from '../icons';
 import { pinScreen } from '../pin';
 import { createSetup, type SetupView } from '../setup/setup';
 import { afterwardsText, openError, statusLine, type StatusLine } from '../text';
+import { keepAwake } from '../wake-lock';
 import { Finale } from './finale';
 import { ParticleField } from './fx/particles';
 import { Sound } from './fx/sound';
@@ -111,6 +112,8 @@ export class DisplayApp {
     this.sound.whenUnlocked(() => this.renderSoundHint());
     onLanguage(this, () => this.relabel());
     window.addEventListener('keydown', (event) => this.onKey(event));
+    // the laptop must not dim the TV picture or fall asleep during the evening
+    keepAwake();
     window.addEventListener('resize', () => this.sidebar.placeHighlight(false));
     document.addEventListener('fullscreenchange', () => this.sidebar.placeHighlight(false));
 
