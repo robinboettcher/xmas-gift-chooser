@@ -4,7 +4,7 @@ import { isFinished, lastDrawn, remainingFor } from '../../core/game';
 import type { GameState, Player } from '../../core/types';
 import { avatar } from '../avatar';
 import { h } from '../dom';
-import { attrs } from '../i18n';
+import { attrs, tx } from '../i18n';
 import { icon } from '../icons';
 import { progressText, remainingText } from '../text';
 import type { ParticleField } from './fx/particles';
@@ -20,14 +20,37 @@ export class Sidebar {
   private readonly rows = new Map<string, HTMLElement>();
   private active: string | undefined;
 
+  /** `onHide` runs when somebody folds the list away with the button in its corner. */
   constructor(
     private readonly particles: ParticleField,
     private readonly sound: Sound,
+    onHide: () => void,
   ) {
+    const hide = attrs(
+      h('button', { class: 'tool tool--small', type: 'button' }, icon('listHide')),
+      {
+        title: (m) => `${m.display.hideGifts} (L)`,
+        'aria-label': (m) => m.display.hideGifts,
+      },
+    );
+    hide.addEventListener('click', () => {
+      hide.blur(); // keep Space and Enter free for the game
+      onHide();
+    });
     this.el = attrs(
       h(
         'aside',
         { class: 'sidebar' },
+        h(
+          'div',
+          { class: 'sidebar__head' },
+          h(
+            'h2',
+            { class: 'sidebar__title' },
+            tx((m) => m.display.gifts),
+          ),
+          hide,
+        ),
         h('div', { class: 'sidebar__people' }, this.highlight, this.list),
         this.extra,
         this.progress,

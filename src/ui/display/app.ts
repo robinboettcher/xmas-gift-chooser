@@ -97,7 +97,7 @@ export class DisplayApp {
 
   constructor(private readonly root: HTMLElement) {
     this.particles = new ParticleField(this.canvas);
-    this.sidebar = new Sidebar(this.particles, this.sound);
+    this.sidebar = new Sidebar(this.particles, this.sound, () => this.toggleCounts(false));
     this.finale = new Finale(this.particles, this.sound, {
       onView: () => this.handle({ type: 'next' }),
       onNewGame: () => void this.askNewGame(),
@@ -449,12 +449,13 @@ export class DisplayApp {
       this.toggleSound();
       this.soundButton.blur();
     });
-    // the same for the button that hides how many gifts everybody has left
-    this.countsButton = h('button', { class: 'tool', type: 'button' }, icon('eye'));
-    this.countsButton.addEventListener('click', () => {
-      this.toggleCounts();
-      this.countsButton.blur();
-    });
+    // brings the list of gifts back; the button that hides it sits on the list itself
+    this.countsButton = this.tool(
+      (m) => m.display.showGifts,
+      'listShow',
+      () => this.toggleCounts(true),
+      () => 'L',
+    );
     this.tools.append(
       this.tool(
         (m) => m.common.randomDoor,
@@ -499,11 +500,7 @@ export class DisplayApp {
     this.soundButton.setAttribute('aria-pressed', String(!on));
 
     const shown = this.game ? showsCounts(this.game) : true;
-    replace(this.countsButton, icon(shown ? 'eye' : 'eyeOff'));
-    const countsLabel = shown ? t().display.hideGifts : t().display.showGifts;
-    this.countsButton.title = `${countsLabel} (L)`;
-    this.countsButton.setAttribute('aria-label', countsLabel);
-    this.countsButton.setAttribute('aria-pressed', String(!shown));
+    this.countsButton.hidden = shown;
   }
 
   /**

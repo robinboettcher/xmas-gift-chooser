@@ -73,6 +73,17 @@
   height: 1.75rem;
 }
 
+/* the button on the list of gifts */
+.tool--small {
+  width: 3rem;
+  height: 3rem;
+}
+
+.tool--small .icon {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
 /* sound is on but the browser still waits for a first click */
 .tool--waiting {
   position: relative;
@@ -135,6 +146,30 @@
   display: grid;
   place-items: center;
   transform-origin: 0 0;
+}
+
+/* during the camera move the browser keeps the picture it has drawn */
+.camera.is-moving {
+  will-change: transform;
+}
+
+/*
+ * One sheet in the colour of the night darkens all doors but the one that
+ * opens. Fading every door on its own made the browser draw the whole
+ * calendar again for every frame.
+ */
+.calendar-dim {
+  position: absolute;
+  inset: -100vmax;
+  z-index: 2;
+  background: var(--night);
+  opacity: 0;
+  pointer-events: none;
+  will-change: opacity;
+}
+
+.door.is-active {
+  z-index: 3;
 }
 
 .calendar {
@@ -388,6 +423,22 @@
     0 1rem 3rem rgb(0 0 0 / 0.28);
 }
 
+.sidebar__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: -0.25rem;
+  padding-left: 0.75rem;
+}
+
+.sidebar__title {
+  color: var(--muted);
+  font-size: 1.75rem;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
 .sidebar__people {
   position: relative;
   display: flex;
@@ -582,8 +633,17 @@
   position: fixed;
   inset: 0;
   z-index: 20;
-  background: rgb(10 18 38 / 0.8);
-  backdrop-filter: blur(1.25rem) saturate(120%);
+  /*
+   * No backdrop-filter here: the particles and the light keep moving on this
+   * layer, so the browser would blur the whole screen again for every frame.
+   * That alone cost more than everything else in the show. The scrim is
+   * dense instead, so the calendar behind it needs no blur.
+   */
+  background: radial-gradient(
+    ellipse 70% 80% at 50% 50%,
+    rgb(10 18 38 / 0.97) 0,
+    rgb(10 18 38 / 0.94) 100%
+  );
 }
 
 .reveal__content {
@@ -806,7 +866,6 @@
 @media (prefers-reduced-transparency: reduce) {
   .reveal__scrim {
     background: rgb(10 18 38 / 0.97);
-    backdrop-filter: none;
   }
   .sound-hint {
     background: var(--recess);

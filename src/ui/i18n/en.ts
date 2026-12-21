@@ -55,6 +55,7 @@ export const en: Messages = {
     soundOff: 'Turn sound off',
     soundOn: 'Turn sound on',
     fullscreen: 'Full screen',
+    gifts: 'Gifts',
     hideGifts: 'Hide the list of gifts',
     showGifts: 'Show the list of gifts',
     randomKey: 'R',

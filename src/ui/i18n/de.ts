@@ -72,6 +72,8 @@ export const de = {
     soundOff: 'Ton aus',
     soundOn: 'Ton an',
     fullscreen: 'Vollbild',
+    /** heading of the list at the side of the calendar */
+    gifts: 'Geschenke',
     hideGifts: 'Geschenkeliste ausblenden',
     showGifts: 'Geschenkeliste einblenden',
     /** key that opens a random door, next to "z" which always works */
