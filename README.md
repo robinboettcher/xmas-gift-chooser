@@ -67,7 +67,7 @@ ghcr.io/robinboettcher/xmas-gift-chooser:latest
 
 - **Public.** The image lives in the GitHub Container Registry. No account and no `docker login` are needed.
 - **For most machines.** The CI of this repository builds it from `main` for Intel/AMD machines (`amd64`) and for ARM machines such as Macs with Apple silicon or a Raspberry Pi (`arm64`), after all tests and scans have passed. Docker picks the right one by itself.
-- **Downloaded once.** The first start fetches about 70 MB. After that the app starts without internet.
+- **Downloaded once.** The first start fetches about 60 MB. After that the app starts without internet.
 - **Versions.** `latest` follows `main`. Every release also gets a fixed tag, for example `1.2.0`. Write it instead of `latest` to stay on a version you have tried.
 
 Two things have to be there before the first start:

@@ -1,6 +1,7 @@
-# Three stages: the first one builds the app, the second one collects what
-# the app needs to run, the third one only carries what runs. The base image
-# is pinned by tag and digest; Dependabot keeps it fresh.
+# Four stages: the first one builds the app, the second one collects what the
+# app needs to run, the third one strips the base system down to what runs,
+# and the last one puts the three together. The base image is pinned by tag
+# and digest; Dependabot keeps it fresh.
 #
 # The first two stages run on the platform of the machine that builds
 # ($BUILDPLATFORM), also when the image is meant for another one. Node under
@@ -26,31 +27,47 @@ WORKDIR /app
 # not for the machine that builds. npm calls amd64 "x64".
 #
 # npm also brings parts this image never loads, about two thirds of the
-# folder: sharp for glibc systems and as WebAssembly (Alpine uses the musl
-# build, which stays), and the TypeScript compiler, which valibot names as an
-# optional companion for its types. They are removed. The two tests at the
-# end stop the build if sharp ever names its packages differently.
+# folder: sharp for glibc systems and as WebAssembly with its helpers (Alpine
+# uses the musl build, which stays), and the TypeScript compiler, which
+# valibot names as an optional companion for its types. They are removed,
+# and so are the empty folders npm leaves behind. The two tests at the end
+# stop the build if sharp ever names its packages differently.
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts \
       --os=linux --libc=musl --cpu="$([ "$TARGETARCH" = "amd64" ] && echo x64 || echo "$TARGETARCH")" \
     && rm -rf node_modules/@img/sharp-linux-* node_modules/@img/sharp-libvips-linux-* \
-      node_modules/@img/sharp-wasm32 node_modules/@emnapi \
+      node_modules/@img/sharp-wasm32 node_modules/@emnapi node_modules/tslib \
       node_modules/typescript node_modules/.bin \
+    && find node_modules -type d -empty -delete \
     && test -n "$(ls -d node_modules/@img/sharp-linuxmusl-* 2>/dev/null)" \
     && test -n "$(ls -d node_modules/@img/sharp-libvips-linuxmusl-* 2>/dev/null)"
 
 
-FROM node:22.24.0-alpine3.25@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400
+FROM node:22.24.0-alpine3.25@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS runtime
 
-# Security updates for the base system. The app only needs node itself, so
-# the package managers are removed from the image.
+# Security updates for the base system. Then everything goes that the app
+# never touches: the package managers (npm, yarn, corepack and apk itself),
+# the headers for building native add-ons, and the manual and changelog of
+# node. What is left is node, its licence and a minimal Alpine.
 RUN apk upgrade --no-cache \
-    && rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx \
-      /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-* \
+    && apk del --no-cache apk-tools \
+    && rm -rf /usr/local/lib/node_modules /usr/local/include /usr/local/share \
+      /usr/local/CHANGELOG.md /usr/local/README.md \
+      /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+      /usr/local/bin/yarn /usr/local/bin/yarnpkg /usr/local/bin/docker-entrypoint.sh \
+      /opt/yarn-* /var/cache/apk /root/.npm /tmp/* \
     && mkdir -p /app/data \
     && chown node:node /app/data
 
-ENV NODE_ENV=production \
+
+# Files deleted in a stage above would still be downloaded with the layers
+# of the base image. Starting from nothing and copying the stripped system
+# in as one layer leaves them out for good.
+FROM scratch
+COPY --from=runtime / /
+
+ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    NODE_ENV=production \
     PORT=8080 \
     DATA_DIR=/app/data \
     STATIC_DIR=/app/dist
