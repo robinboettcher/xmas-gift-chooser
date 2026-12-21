@@ -37,6 +37,12 @@ export interface BurstOptions {
 }
 
 const MAX_PARTICLES = 1400;
+/**
+ * The canvas never gets more pixels than a 2560 x 1440 screen has. On a 4K
+ * TV it is stretched a little instead; the particles are soft and nobody
+ * sees that, but the laptop has less than half as many pixels to fill.
+ */
+const MAX_PIXELS = 2560 * 1440;
 const TAU = Math.PI * 2;
 
 export class ParticleField {
@@ -76,9 +82,10 @@ export class ParticleField {
 
   private resize(): void {
     const rect = this.canvas.getBoundingClientRect();
-    this.scale = Math.min(window.devicePixelRatio || 1, 2);
     this.width = rect.width;
     this.height = rect.height;
+    const fits = Math.sqrt(MAX_PIXELS / Math.max(1, rect.width * rect.height));
+    this.scale = Math.min(window.devicePixelRatio || 1, 2, fits);
     this.canvas.width = Math.round(rect.width * this.scale);
     this.canvas.height = Math.round(rect.height * this.scale);
     this.draw();

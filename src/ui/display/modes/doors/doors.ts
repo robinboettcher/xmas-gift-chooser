@@ -36,6 +36,9 @@ interface Camera {
 
 const IDENTITY: Camera = { x: 0, y: 0, scale: 1 };
 
+/** how dark the other doors get while one opens */
+const DIMMED = 0.78;
+
 export class DoorsMode implements GameMode {
   private ctx!: ModeContext;
   private area!: HTMLElement;
@@ -43,6 +46,8 @@ export class DoorsMode implements GameMode {
   private readonly grid = attrs(h('div', { class: 'calendar', role: 'group' }), {
     'aria-label': (m) => m.common.calendar,
   });
+  /** one sheet that darkens every door but the one that opens */
+  private readonly dim = h('div', { class: 'calendar-dim', 'aria-hidden': 'true' });
   private readonly rays = h('div', { class: 'rays', 'aria-hidden': 'true' });
   private readonly flash = h('div', { class: 'flash', 'aria-hidden': 'true' });
   private readonly doors = new Map<number, HTMLElement>();
@@ -61,7 +66,7 @@ export class DoorsMode implements GameMode {
   mount(el: HTMLElement, ctx: ModeContext): void {
     this.ctx = ctx;
     this.area = el;
-    this.camera.append(this.grid);
+    this.camera.append(this.grid, this.dim);
     el.append(this.camera, this.rays, this.flash);
     this.grid.addEventListener('click', (event) => {
       const door = (event.target as HTMLElement).closest<HTMLElement>('.door');
@@ -310,7 +315,6 @@ export class DoorsMode implements GameMode {
     const opened = this.ctx.game().doors.find((d) => d.number === show.door);
     if (opened) door.dataset.signature = this.signature(opened, this.ctx.players());
 
-    const others = [...this.doors.values()].filter((el) => el !== door);
     const closeUp = this.closeUp(door);
     const center = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
     // The camera centres the door, but the photo sits above the name, so the
@@ -325,6 +329,9 @@ export class DoorsMode implements GameMode {
     document.documentElement.style.setProperty('--fx-light', show.variant.light);
     this.area.classList.add('is-showing');
     door.classList.add('is-active');
+    // While the camera moves, the browser scales the picture it already has
+    // instead of drawing the calendar again for every frame.
+    this.camera.classList.add('is-moving');
     gsap.set(this.rays, { opacity: 0, scale: 0.3, rotation: 0, x: lightX, y: lightY });
     this.flash.style.setProperty('--flash-x', `${slotOnScreen.x}px`);
     this.flash.style.setProperty('--flash-y', `${slotOnScreen.y}px`);
@@ -339,7 +346,7 @@ export class DoorsMode implements GameMode {
         else sound.suspense(show.sounds.suspense, suspense);
       }, 0)
       .to(chrome, { opacity: 0, duration: 0.5, ease: 'power1.out' }, 0)
-      .to(others, { opacity: 0.22, duration: 0.6, ease: 'power1.out' }, 0)
+      .to(this.dim, { opacity: DIMMED, duration: 0.6, ease: 'power1.out' }, 0)
       .to(
         this.camera,
         {
@@ -355,6 +362,8 @@ export class DoorsMode implements GameMode {
               scale: Number(gsap.getProperty(this.camera, 'scaleX')),
             };
           },
+          // arrived: now the door is drawn once more, sharp at its new size
+          onComplete: () => this.camera.classList.remove('is-moving'),
         },
         0,
       )
@@ -514,16 +523,16 @@ export class DoorsMode implements GameMode {
 
     const home = this.homeBox(number);
     const name = door.querySelector<HTMLElement>('.door__name');
-    const others = [...this.doors.values()].filter((el) => el !== door);
     const timeline = gsap.timeline();
     this.timeline = timeline;
     if (name) gsap.set(name, { opacity: 0 });
+    this.camera.classList.add('is-moving');
 
     timeline
       .add(home ? reveal.exit(home) : reveal.fadeOut(), 0)
       .to(this.camera, { x: 0, y: 0, scale: 1, duration: SMOOTH.duration, ease: SMOOTH.ease }, 0.1)
       .to(this.rays, { opacity: 0, duration: 0.3 }, 0)
-      .to(others, { opacity: 1, duration: 0.7, ease: 'power1.inOut' }, 0.25)
+      .to(this.dim, { opacity: 0, duration: 0.7, ease: 'power1.inOut' }, 0.25)
       .to(chrome, { opacity: 1, duration: 0.6, ease: 'power1.inOut' }, 0.35)
       .add(() => {
         // the photo has landed: from here on the niche shows it again
@@ -554,9 +563,10 @@ export class DoorsMode implements GameMode {
   }
 
   private restoreStage(): void {
-    gsap.killTweensOf([this.camera, this.rays, this.flash, ...this.ctx.chrome]);
+    gsap.killTweensOf([this.camera, this.dim, this.rays, this.flash, ...this.ctx.chrome]);
     this.applyCamera(IDENTITY);
-    gsap.set([this.rays, this.flash], { opacity: 0 });
+    this.camera.classList.remove('is-moving');
+    gsap.set([this.dim, this.rays, this.flash], { opacity: 0 });
     gsap.set(this.ctx.chrome, { clearProps: 'opacity' });
     this.area.classList.remove('is-showing');
     for (const door of this.doors.values()) {
