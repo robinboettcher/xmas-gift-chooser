@@ -1,0 +1,46 @@
+# Version updates, once a week. Security updates for known vulnerabilities
+# come on their own, they are switched on in the settings of the repository.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Europe/Berlin
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      # one pull request for the small updates of the tools
+      development-dependencies:
+        dependency-type: development
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Europe/Berlin
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      github-actions:
+        patterns: ['*']
+
+  # the base image in the Dockerfile, tag and digest
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Europe/Berlin
+    commit-message:
+      prefix: chore(deps)
+    ignore:
+      # a new major version of Node is a decision, not a routine update
+      - dependency-name: node
+        update-types: ['version-update:semver-major']

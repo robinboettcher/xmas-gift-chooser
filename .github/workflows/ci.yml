@@ -161,6 +161,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Scan the whole history with gitleaks
+        # Dependabot does not see this image: raise version and digest by hand now and then
         run: |
           docker run --rm --volume "$PWD:/repo:ro" \
             --env GIT_CONFIG_COUNT=1 \
