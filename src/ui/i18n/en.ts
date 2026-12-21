@@ -73,6 +73,19 @@ export const en: Messages = {
       'For a phone or tablet to find the laptop, its address on the Wi-Fi is needed once.',
     qrLabel: (url) => `QR code for ${url}`,
     scan: 'Scan the QR code with the camera. The device must be on the same Wi-Fi as the laptop.',
+    noneConnected: 'No phone or tablet is connected yet.',
+    connected: (count) =>
+      count === 1 ? '1 device is connected.' : `${count} devices are connected.`,
+    helpTitle: 'The phone cannot open the page?',
+    helpWifi:
+      'Phone and laptop must be on the same Wi-Fi. A guest Wi-Fi often keeps devices apart.',
+    helpTestBefore: 'Test the address here on the laptop first: ',
+    helpTestLink: 'open the remote in a new tab',
+    helpTestAfter: '.',
+    helpFirewall:
+      'It opens on the laptop, but not on the phone? Then the firewall of the laptop blocks it. On Windows, set the Wi-Fi to "Private network" and allow Docker in the firewall.',
+    helpLaptop:
+      'It does not open on the laptop either? Then the address is wrong, or Podman is running on Windows: that needs one more step, see "Podman on Windows" in the README.',
   },
 
   pin: {

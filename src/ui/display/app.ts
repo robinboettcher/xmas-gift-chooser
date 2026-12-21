@@ -36,7 +36,7 @@ import { SoundPicker } from './fx/soundscape';
 import { pickVariant } from './fx/variants';
 import { colorIndexOf } from './mode';
 import { DoorsMode, type DoorShow } from './modes/doors/doors';
-import { remoteCard } from './remote-link';
+import { remoteCard, setRemoteCount } from './remote-link';
 import { Reveal, type RevealContent } from './reveal';
 import { Sidebar } from './sidebar';
 
@@ -543,6 +543,7 @@ export class DisplayApp {
     } else if (message.type === 'presence') {
       const changed = message.remotes !== this.remotes;
       this.remotes = message.remotes;
+      setRemoteCount(message.remotes);
       if (changed && this.view === 'game') this.renderRemoteHint();
     } else {
       this.handle(message);
