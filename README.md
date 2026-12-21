@@ -34,6 +34,7 @@ The app speaks English and German. The screenshots show the built-in sample data
 ## Requirements
 
 - A laptop or PC with [Docker Desktop](https://www.docker.com/products/docker-desktop/) (or Docker Engine with the Compose plugin, or [Podman](https://podman.io/)), connected to the TV, for example with an HDMI cable
+  - On a company laptop: Docker Desktop is free for private use, but larger companies need a paid subscription for it (see the [Docker terms](https://www.docker.com/pricing/)). Podman is free for everybody.
 - A current browser on that laptop (Chrome, Edge, Firefox or Safari)
 - A phone or tablet in the same Wi-Fi as the laptop
 - Internet access once, to download the app. The evening itself works offline.
@@ -110,6 +111,7 @@ With Podman:
 podman run -d --name xmas-gift-chooser -p 8080:8080 -v xmas-gift-chooser-data:/app/data --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true ghcr.io/robinboettcher/xmas-gift-chooser:latest
 ```
 
+- On Windows, Podman needs one extra step before phones can reach the app: [Podman on Windows](docs/podman-on-windows.md).
 - People, photos and the chosen language are kept in the volume `xmas-gift-chooser-data`. No folder has to be prepared, also not on Linux.
 - Settings from the [Configuration](#configuration) section are passed with `-e` in front of the image name, for example `-e PUBLIC_HOST=192.168.0.42`.
 - `docker stop xmas-gift-chooser` stops the app and `docker start xmas-gift-chooser` starts it again (the same with `podman`).
