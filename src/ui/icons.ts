@@ -10,6 +10,7 @@ const PATHS = {
     'M15.5 15.5h.01',
   ],
   undo: ['M9 14 4 9l5-5', 'M4 9h10.5a5.5 5.5 0 0 1 0 11H11'],
+  pause: ['M9 5v14', 'M15 5v14'],
   /** the list at the side of the calendar, folded away … */
   listHide: [
     'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z',

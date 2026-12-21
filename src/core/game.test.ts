@@ -3,18 +3,22 @@ import {
   adjustGame,
   canAdjust,
   canOpen,
+  canPass,
   closeReveal,
   closedDoors,
   findDoor,
   isConsistent,
   isFinished,
+  isPaused,
   lastDrawn,
   matchesRoster,
   newGame,
   openDoor,
+  passDoor,
   randomClosedDoor,
   remainingFor,
   setCounts,
+  setPaused,
   setSound,
   showsCounts,
   undo,
@@ -185,6 +189,119 @@ describe('undo', () => {
   });
 });
 
+describe('passDoor', () => {
+  const holder = (state: GameState): string => {
+    const door = state.reveal === undefined ? undefined : findDoor(state, state.reveal);
+    if (door?.openedBy === undefined) throw new Error('no reveal');
+    return door.openedBy;
+  };
+
+  it('hands the door to somebody else and gives the gift back', () => {
+    const game = openDoor(newGame(roster(2, 2, 2), seededRng(1)), 4, noPhotos, seededRng(2));
+    const absent = holder(game);
+    expect(canPass(game)).toBe(true);
+
+    const passed = passDoor(game, noPhotos, seededRng(3));
+    expect(holder(passed)).not.toBe(absent);
+    expect(passed.reveal).toBe(4);
+    expect(passed.history).toEqual([4]);
+    expect(passed.passed).toEqual([absent]);
+    expect(remainingFor(passed, absent)).toBe(2);
+    expect(remainingFor(passed, holder(passed))).toBe(1);
+    expect(isConsistent(passed)).toBe(true);
+    expect(game.passed).toBeUndefined(); // the input is not changed
+  });
+
+  it('never draws somebody who already passed for this door', () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const rng = seededRng(seed);
+      let game = openDoor(newGame(roster(3, 3, 3, 3), rng), 1, noPhotos, rng);
+      const seen = [holder(game)];
+      while (canPass(game)) {
+        game = passDoor(game, noPhotos, rng);
+        expect(seen).not.toContain(holder(game));
+        seen.push(holder(game));
+      }
+      // everybody had their turn, the last person has to take it
+      expect(seen).toHaveLength(4);
+      expect(passDoor(game, noPhotos, rng)).toBe(game);
+    }
+  });
+
+  it('is not possible without a reveal or when nobody else has a gift left', () => {
+    const game = newGame(roster(1, 2), seededRng(1));
+    expect(canPass(game)).toBe(false);
+    expect(passDoor(game, noPhotos, seededRng(2))).toBe(game);
+
+    // play until only one person has gifts left
+    const rng = seededRng(5);
+    let state = game;
+    while (remainingFor(state, playerId(1)) > 0) state = playRound(state, rng);
+    const last = randomClosedDoor(state, rng);
+    if (last === undefined) throw new Error('no closed door');
+    const alone = openDoor(state, last, noPhotos, rng);
+    expect(holder(alone)).toBe(playerId(2));
+    expect(canPass(alone)).toBe(false);
+  });
+
+  it('forgets who passed when the reveal closes or the door is undone', () => {
+    const game = openDoor(newGame(roster(2, 2, 2), seededRng(1)), 2, noPhotos, seededRng(2));
+    const passed = passDoor(game, noPhotos, seededRng(3));
+    expect(closeReveal(passed).passed).toBeUndefined();
+    expect(isConsistent(closeReveal(passed))).toBe(true);
+    expect(undo(passed)).toEqual(undo(game));
+  });
+
+  it('shows a photo of the new person and gives it back with the door', () => {
+    const photosOf = (id: string): readonly string[] => {
+      const index = Number(id.slice(-2));
+      return [photoFile(index, 1), photoFile(index, 2)];
+    };
+    const game = openDoor(newGame(roster(2, 2), seededRng(1)), 1, photosOf, seededRng(2));
+    const passed = passDoor(game, photosOf, seededRng(3));
+    expect(photosOf(holder(passed))).toContain(findDoor(passed, 1)?.photo);
+  });
+
+  it('keeps every game fair: everybody still unwraps exactly their gifts', () => {
+    for (let seed = 1; seed <= 300; seed++) {
+      const rng = seededRng(seed);
+      const people = roster(4, 3, 1, 5);
+      let game = newGame(people, rng);
+      while (!isFinished(game)) {
+        const door = randomClosedDoor(game, rng);
+        if (door === undefined) throw new Error('no closed door');
+        game = openDoor(game, door, noPhotos, rng);
+        // every third reveal the person is "not in the room", sometimes twice
+        while (rng() < 0.35 && canPass(game)) game = passDoor(game, noPhotos, rng);
+        expect(isConsistent(game)).toBe(true);
+        game = closeReveal(game);
+      }
+      for (const person of people) expect(remainingFor(game, person.id)).toBe(0);
+    }
+  });
+});
+
+describe('pause', () => {
+  it('starts and ends a break without touching anything else', () => {
+    const game = newGame(roster(1, 1), seededRng(1));
+    expect(isPaused(game)).toBe(false);
+    expect(setPaused(game, false)).toBe(game);
+    const paused = setPaused(game, true);
+    expect(isPaused(paused)).toBe(true);
+    expect(paused).toEqual({ ...game, paused: true });
+    expect(setPaused(paused, true)).toBe(paused);
+    expect(isConsistent(paused)).toBe(true);
+    expect(setPaused(paused, false)).toEqual(game);
+  });
+
+  it('does not start while a reveal stands', () => {
+    const game = openDoor(newGame(roster(2, 2), seededRng(1)), 1, noPhotos, seededRng(2));
+    expect(setPaused(game, true)).toBe(game);
+    expect(isConsistent({ ...game, paused: true })).toBe(false);
+    expect(isPaused(setPaused(closeReveal(game), true))).toBe(true);
+  });
+});
+
 describe('helpers', () => {
   it('detects a changed roster', () => {
     const game = newGame(roster(2, 3), seededRng(1));
@@ -228,6 +345,13 @@ describe('helpers', () => {
     expect(isConsistent({ ...game, reveal: 2 })).toBe(false);
     expect(isConsistent({ ...game, doors: game.doors.slice(1) })).toBe(false);
     expect(isConsistent({ ...game, roster: roster(2, 2, 1) })).toBe(false);
+    const holder = findDoor(game, 1)?.openedBy ?? '';
+    const other = holder === playerId(1) ? playerId(2) : playerId(1);
+    expect(isConsistent({ ...game, passed: [other] })).toBe(true);
+    expect(isConsistent({ ...game, passed: [holder] })).toBe(false);
+    expect(isConsistent({ ...game, passed: [other, other] })).toBe(false);
+    expect(isConsistent({ ...game, passed: [playerId(9)] })).toBe(false);
+    expect(isConsistent({ ...closeReveal(game), passed: [other] })).toBe(false);
     expect(
       isConsistent({
         ...game,
@@ -337,6 +461,20 @@ describe('adjustGame', () => {
       expect(isConsistent(done)).toBe(true);
       expect([1, 2, 3].map((n) => unwrappedBy(done, playerId(n)))).toEqual([5, 3, 4]);
     }
+  });
+
+  it('forgets a person who passed for the open reveal and then leaves', () => {
+    let game = openDoor(newGame(roster(2, 2, 2), seededRng(1)), 1, noPhotos, seededRng(2));
+    game = passDoor(game, noPhotos, seededRng(3));
+    const [absent] = game.passed ?? [];
+    const stays = adjustGame(game, roster(2, 2, 3));
+    expect(stays?.passed).toEqual([absent]);
+    const left = adjustGame(
+      game,
+      roster(2, 2, 2).filter((r) => r.id !== absent),
+    );
+    expect(left?.passed).toBeUndefined();
+    expect(left && isConsistent(left)).toBe(true);
   });
 
   it('can finish a calendar by removing its last closed doors', () => {

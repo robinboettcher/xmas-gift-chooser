@@ -27,6 +27,10 @@ export const de = {
     newCalendar: 'Neuer Kalender',
     viewCalendar: 'Kalender ansehen',
     laptopOffline: 'Der Laptop ist gerade nicht erreichbar.',
+    /** the person drawn is not in the room, the door is drawn again */
+    pass: 'Aussetzen',
+    pause: 'Pause',
+    resume: 'Weiter spielen',
   },
 
   game: {
@@ -65,6 +69,12 @@ export const de = {
     newGameText: 'Alle geöffneten Türchen werden wieder geschlossen.',
     merryChristmas: 'Frohe Weihnachten!',
     allUnwrappedSentence: 'Alle Geschenke sind ausgepackt.',
+    /** below the number of the door, after somebody passed */
+    sitsOut: (names: readonly string[]): string =>
+      names.length === 1
+        ? `${names[0]} setzt aus`
+        : `${names.slice(0, -1).join(', ')} und ${names[names.length - 1]} setzen aus`,
+    pausedText: 'Gleich geht es weiter.',
   },
 
   display: {
@@ -78,6 +88,8 @@ export const de = {
     showGifts: 'Geschenkeliste einblenden',
     /** key that opens a random door, next to "z" which always works */
     randomKey: 'Z',
+    /** key for "Aussetzen", next to "s" which always works */
+    passKey: 'A',
     setupOnPhone: 'Lieber bequem am Handy oder Tablet einrichten?',
     connectRemote: 'Fernbedienung verbinden',
     phoneAsRemote: 'Handy oder Tablet als Fernbedienung',
@@ -192,6 +204,8 @@ export const de = {
     editPlayers: 'Mitspieler bearbeiten',
     hideGifts: 'Geschenkeliste am Fernseher ausblenden',
     showGifts: 'Geschenkeliste am Fernseher einblenden',
+    passHint: 'Nicht im Raum? Dann wird das Türchen neu ausgelost.',
+    pausedText: 'Der Fernseher zeigt das Pausenbild.',
   },
 };
 

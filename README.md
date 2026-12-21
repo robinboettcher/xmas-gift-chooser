@@ -41,6 +41,8 @@ The app speaks English and German. The screenshots show the built-in sample data
 - Undo at any time, and nothing is lost when the page is reloaded.
 - A gift that turns up late gets its own door. People and gift counts can change during the evening, and the open doors stay open.
 - For more suspense, the list that shows how many gifts everybody has left can be hidden.
+- Somebody is not in the room when their name comes up? **Skip** draws the door again for somebody else, and the person keeps their gift for later.
+- A break for dinner: the TV shows a calm picture with falling snow until the party continues.
 - Readable from the sofa: large type, strong contrast, safe margins for TVs. Tested with up to 60 doors.
 - Respects "reduce motion": the show turns into a plain crossfade.
 - Runs locally in one hardened Docker container. Names and photos never leave your home network.
@@ -65,7 +67,7 @@ ghcr.io/robinboettcher/xmas-gift-chooser:latest
 
 - **Public.** The image lives in the GitHub Container Registry. No account and no `docker login` are needed.
 - **For most machines.** The CI of this repository builds it from `main` for Intel/AMD machines (`amd64`) and for ARM machines such as Macs with Apple silicon or a Raspberry Pi (`arm64`), after all tests and scans have passed. Docker picks the right one by itself.
-- **Downloaded once.** The first start fetches about 90 MB. After that the app starts without internet.
+- **Downloaded once.** The first start fetches about 70 MB. After that the app starts without internet.
 - **Versions.** `latest` follows `main`. Every release also gets a fixed tag, for example `1.1.0`. Write it instead of `latest` to stay on a version you have tried.
 
 Two things have to be there before the first start:
@@ -181,7 +183,11 @@ The names of buttons are given in English, with the German ones in brackets.
 3. Press **Next** (**Weiter**). The person who was just drawn picks the next door.
 4. After the last door the calendar says "Merry Christmas!" ("Frohe Weihnachten!"). **New calendar** (**Neuer Kalender**) starts over with new doors.
 
-The menu (`···`) on the remote offers a random door, undo, the list of people, a new calendar, hiding the list of gifts and the other language. Undo takes back the last door, as often as you like, also while a door is opening.
+The menu (`···`) on the remote offers a random door, undo, a break, the list of people, a new calendar, hiding the list of gifts and the other language. Undo takes back the last door, as often as you like, also while a door is opening.
+
+If the person who was drawn is not in the room, press **Skip** (**Aussetzen**) instead of **Next**, on the TV, on the remote or with the key `S` (`A` works too). The door is drawn again among the others, the TV names who sits this one out, and that person keeps the gift for a later door, so in the end everybody still unwraps all their gifts. The button disappears when nobody else has a gift left.
+
+For dinner or any other break, choose **Break** (**Pause**): the pause symbol in the bar at the top of the TV, the key `P` or the menu of the remote. A calm picture covers the calendar, and no door can be opened by accident. **Continue** (**Weiter spielen**) on the TV or the remote ends the break, and so do `Enter`, `Space`, `Esc` and `P`. A break starts between two doors, not while a name is shown.
 
 People, gift counts and photos can be changed during the evening, and the open doors stay open. A gift that turns up late gets a new door at the end of the calendar; a gift that was counted twice takes a closed door away. Only removing somebody who already unwrapped a gift, or giving them fewer gifts than they unwrapped, starts a new calendar, after a confirmation.
 
@@ -199,6 +205,8 @@ If the Wi-Fi gives up, the laptop is enough:
 | `Enter` or `Space`   | open the marked door, or "Next" |
 | `Esc` or `Backspace` | remove the marker               |
 | `Z` or `R`           | open a random door              |
+| `S` or `A`           | skip: draw the door again       |
+| `P`                  | start or end a break            |
 | `U`                  | undo                            |
 | `F`                  | full screen on and off          |
 | `L`                  | show or hide the list of gifts  |

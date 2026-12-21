@@ -230,6 +230,16 @@ export class DoorsMode implements GameMode {
     if (number !== null) this.doors.get(number)?.classList.add('is-away');
   }
 
+  /**
+   * Somebody else takes over the open door behind the reveal: its niche gets
+   * the new photo and name, the stage around it stays as it is.
+   */
+  refresh(number: number): void {
+    const active = this.doors.get(number)?.classList.contains('is-active') ?? false;
+    this.render();
+    if (active) this.doors.get(number)?.classList.add('is-active');
+  }
+
   /* ---------- geometry ---------- */
 
   private applyCamera(camera: Camera): void {

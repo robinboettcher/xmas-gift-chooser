@@ -86,7 +86,7 @@ jobs:
           docker logs app
           test "$status" = "healthy"
           test "$(docker exec app id -u)" != "0"
-      - name: Save a configuration and find it again after a restart
+      - name: Save a configuration and a photo, find them again after a restart
         run: |
           docker exec app node -e "
             const base = 'http://127.0.0.1:8080';
@@ -97,12 +97,35 @@ jobs:
               body: JSON.stringify({ version: 1, players }),
             }).then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1));
           "
+          # a photo goes through sharp: the image must carry everything sharp needs
+          docker exec app node -e "
+            const base = 'http://127.0.0.1:8080';
+            (async () => {
+              const { default: sharp } = await import('sharp');
+              const picture = await sharp({
+                create: { width: 64, height: 48, channels: 3, background: '#b3323f' },
+              }).png().toBuffer();
+              const { config } = await (await fetch(base + '/api/config')).json();
+              const upload = await fetch(base + '/api/players/' + config.players[0].id + '/photos', {
+                method: 'POST',
+                headers: { 'Content-Type': 'image/png', Origin: base },
+                body: picture,
+              });
+              const { file } = await upload.json();
+              const photo = await fetch(base + '/photos/' + file);
+              const ok = upload.status === 201 && photo.headers.get('content-type') === 'image/jpeg';
+              process.exit(ok ? 0 : 1);
+            })().catch(() => process.exit(1));
+          "
           docker restart app
           sleep 3
           docker exec app node -e "
             fetch('http://127.0.0.1:8080/api/config')
               .then((r) => r.json())
-              .then((body) => process.exit(body.config.players.length === 2 ? 0 : 1), () => process.exit(1));
+              .then(
+                ({ config }) => process.exit(config.players.length === 2 && config.players[0].photos.length === 1 ? 0 : 1),
+                () => process.exit(1),
+              );
           "
 
   image:

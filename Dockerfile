@@ -24,9 +24,20 @@ WORKDIR /app
 
 # Only what runs, and the native parts (sharp) for the platform of the image,
 # not for the machine that builds. npm calls amd64 "x64".
+#
+# npm also brings parts this image never loads, about two thirds of the
+# folder: sharp for glibc systems and as WebAssembly (Alpine uses the musl
+# build, which stays), and the TypeScript compiler, which valibot names as an
+# optional companion for its types. They are removed. The two tests at the
+# end stop the build if sharp ever names its packages differently.
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts \
-      --os=linux --libc=musl --cpu="$([ "$TARGETARCH" = "amd64" ] && echo x64 || echo "$TARGETARCH")"
+      --os=linux --libc=musl --cpu="$([ "$TARGETARCH" = "amd64" ] && echo x64 || echo "$TARGETARCH")" \
+    && rm -rf node_modules/@img/sharp-linux-* node_modules/@img/sharp-libvips-linux-* \
+      node_modules/@img/sharp-wasm32 node_modules/@emnapi \
+      node_modules/typescript node_modules/.bin \
+    && test -n "$(ls -d node_modules/@img/sharp-linuxmusl-* 2>/dev/null)" \
+    && test -n "$(ls -d node_modules/@img/sharp-libvips-linuxmusl-* 2>/dev/null)"
 
 
 FROM node:22.24.0-alpine3.25@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400

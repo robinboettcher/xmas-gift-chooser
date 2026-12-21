@@ -6,15 +6,19 @@
 import {
   adjustGame,
   canOpen,
+  canPass,
   closeReveal,
   closedDoors,
   findDoor,
   isFinished,
+  isPaused,
   matchesRoster,
   newGame,
   openDoor,
+  passDoor,
   randomClosedDoor,
   setCounts,
+  setPaused,
   setSound,
   showsCounts,
   undo,
@@ -31,7 +35,14 @@ import { attrs, onLanguage, setLanguage, t, tx, type Messages } from '../i18n';
 import { icon, type IconName } from '../icons';
 import { pinScreen } from '../pin';
 import { createSetup, type SetupView } from '../setup/setup';
-import { afterwardsText, openError, statusLine, type StatusLine } from '../text';
+import {
+  afterwardsText,
+  nameOf,
+  openError,
+  progressText,
+  statusLine,
+  type StatusLine,
+} from '../text';
 import { keepAwake } from '../wake-lock';
 import { Finale } from './finale';
 import { ParticleField } from './fx/particles';
@@ -40,6 +51,7 @@ import { SoundPicker } from './fx/soundscape';
 import { pickVariant } from './fx/variants';
 import { colorIndexOf } from './mode';
 import { DoorsMode, type DoorShow } from './modes/doors/doors';
+import { Pause } from './pause';
 import { remoteCard, setRemoteCount } from './remote-link';
 import { Reveal, type RevealContent } from './reveal';
 import { Sidebar } from './sidebar';
@@ -48,6 +60,9 @@ const MESSAGE_MS = 2800;
 /** how long the hint about sound stays on screen */
 const SOUND_HINT_MS = 12000;
 const SNOW = ['#ffffff', '#dcebff'];
+/** flakes per second: a few over the calendar, more in the picture of the break */
+const SNOWFALL = 3;
+const SNOWFALL_PAUSE = 9;
 
 export class DisplayApp {
   private config: Config | null = null;
@@ -79,7 +94,11 @@ export class DisplayApp {
   private readonly tools = h('div', { class: 'tools' });
   private readonly topbar = h('header', { class: 'topbar' }, this.status, this.tools);
   private readonly calendarArea = h('div', { class: 'calendar-area' });
-  private readonly reveal = new Reveal(() => this.handle({ type: 'next' }));
+  private readonly reveal = new Reveal({
+    onNext: () => this.handle({ type: 'next' }),
+    onPass: () => this.handle({ type: 'pass' }),
+  });
+  private readonly pause = new Pause(() => this.handle({ type: 'pause', on: false }));
   private readonly sidebar: Sidebar;
   private readonly finale: Finale;
   private readonly mode = new DoorsMode();
@@ -112,6 +131,7 @@ export class DisplayApp {
       this.soundHint,
       this.reveal.el,
       this.finale.el,
+      this.pause.el,
     );
 
     this.sound.whenUnlocked(() => this.renderSoundHint());
@@ -119,7 +139,10 @@ export class DisplayApp {
     window.addEventListener('keydown', (event) => this.onKey(event));
     // the laptop must not dim the TV picture or fall asleep during the evening
     keepAwake();
-    window.addEventListener('resize', () => this.sidebar.placeHighlight(false));
+    window.addEventListener('resize', () => {
+      this.sidebar.placeHighlight(false);
+      this.fitStatus();
+    });
     document.addEventListener('fullscreenchange', () => this.sidebar.placeHighlight(false));
 
     this.link = createLink('display', {
@@ -215,6 +238,8 @@ export class DisplayApp {
         previous?.sound ?? true,
         previous ? showsCounts(previous) : true,
       );
+      // a gift that is added during dinner does not end the break
+      if (previous && isPaused(previous)) game = setPaused(game, true);
       saveGame(localStorage, game);
       this.resetShow();
     }
@@ -341,8 +366,21 @@ export class DisplayApp {
     this.renderSidebar();
     this.renderStatus();
     this.renderTools();
-    if (this.phase === 'idle' && !prefersReducedMotion())
-      this.particles.setAmbient('snow', SNOW, 3);
+    this.renderPause(false);
+  }
+
+  /** Shows or removes the picture of the break, and lets it snow to match. */
+  private renderPause(animate: boolean): void {
+    const game = this.game;
+    if (!game) return;
+    const paused = isPaused(game) && this.phase === 'idle';
+    this.pause.setProgress(showsCounts(game) ? progressText(game) : '');
+    const moving = !prefersReducedMotion();
+    if (paused) this.pause.show(animate && moving);
+    else this.pause.hide(animate && moving);
+    if (this.phase === 'idle' && moving) {
+      this.particles.setAmbient('snow', SNOW, paused ? SNOWFALL_PAUSE : SNOWFALL);
+    }
   }
 
   private renderSidebar(): void {
@@ -375,12 +413,16 @@ export class DisplayApp {
       entry?.photo !== undefined && player?.photos.includes(entry.photo)
         ? entry.photo
         : player?.photos[0];
+    const passed = game.reveal === door ? (game.passed ?? []) : [];
     return {
       door,
       name: player?.name ?? '',
       photo,
       colorIndex: colorIndexOf(this.players, entry?.openedBy),
       afterwards: showsCounts(game) ? afterwardsText(game, this.players, door) : '',
+      note:
+        passed.length === 0 ? '' : t().game.sitsOut(passed.map((id) => nameOf(this.players, id))),
+      canPass: game.reveal === door && canPass(game),
     };
   }
 
@@ -393,6 +435,7 @@ export class DisplayApp {
     this.renderSidebar();
     const door = this.game.reveal;
     if (door !== undefined) this.reveal.relabel(this.revealContent(door));
+    this.pause.setProgress(showsCounts(this.game) ? progressText(this.game) : '');
   }
 
   /* ---------- status line and tools ---------- */
@@ -413,6 +456,22 @@ export class DisplayApp {
       line.strong === '' ? null : h('strong', { class: 'status__name' }, line.strong),
       line.after,
     );
+    this.fitStatus();
+  }
+
+  /**
+   * A long name next to all the buttons can be wider than the line. The type
+   * then shrinks a little, so the sentence stays complete instead of ending
+   * in dots. Below 70 percent the dots are the better choice.
+   */
+  private fitStatus(): void {
+    const el = this.status;
+    el.style.fontSize = '';
+    const available = el.clientWidth;
+    const needed = el.scrollWidth;
+    if (available === 0 || needed <= available) return;
+    const size = parseFloat(getComputedStyle(el).fontSize);
+    el.style.fontSize = `${Math.max(size * 0.7, Math.floor((size * available) / needed))}px`;
   }
 
   private say(text: string): void {
@@ -470,6 +529,12 @@ export class DisplayApp {
         () => 'U',
       ),
       this.tool(
+        (m) => m.common.pause,
+        'pause',
+        () => this.handle({ type: 'pause', on: true }),
+        () => 'P',
+      ),
+      this.tool(
         (m) => m.common.players,
         'people',
         () => this.openSetup(false),
@@ -501,6 +566,8 @@ export class DisplayApp {
 
     const shown = this.game ? showsCounts(this.game) : true;
     this.countsButton.hidden = shown;
+    // one button more or less changes the room for the status line
+    this.fitStatus();
   }
 
   /**
@@ -542,8 +609,50 @@ export class DisplayApp {
     this.setGame(next);
     this.gameEl.classList.toggle('game--secret', !showsCounts(next));
     if (next.reveal !== undefined) this.reveal.relabel(this.revealContent(next.reveal));
+    this.pause.setProgress(showsCounts(next) ? progressText(next) : '');
     this.renderSidebar();
     this.renderTools();
+    this.broadcast();
+  }
+
+  /**
+   * Starts or ends a break. It starts between two doors only: a show or a
+   * reveal is finished first, so nobody wonders later whose turn it was.
+   */
+  private setPause(on: boolean): void {
+    const game = this.game;
+    if (!game || (on && this.phase !== 'idle')) return;
+    const next = setPaused(game, on);
+    if (next === game) return;
+    this.setGame(next);
+    if (on) {
+      this.typed = '';
+      this.selected = null;
+      this.mode.setSelected(null);
+      this.renderStatus();
+    }
+    this.renderPause(true);
+    this.broadcast();
+  }
+
+  /**
+   * The person in the reveal is not in the room: the door is drawn again
+   * among the others, and the person keeps the gift for a later door.
+   */
+  private pass(): void {
+    const game = this.game;
+    if (!game || this.phase !== 'reveal' || game.reveal === undefined) return;
+    const next = passDoor(
+      game,
+      (id) => this.players.find((p) => p.id === id)?.photos ?? [],
+      Math.random,
+    );
+    if (next === game) return;
+    this.setGame(next);
+    const door = game.reveal;
+    this.mode.refresh(door);
+    this.reveal.swap(this.revealContent(door));
+    this.sound.pop();
     this.broadcast();
   }
 
@@ -609,6 +718,12 @@ export class DisplayApp {
       return;
     }
     if (this.view !== 'game' || !this.game) return;
+    if (command.type === 'pause') {
+      this.setPause(command.on);
+      return;
+    }
+    // during a break the calendar rests; only the list of gifts can still be switched
+    if (isPaused(this.game) && command.type !== 'counts') return;
     switch (command.type) {
       case 'select':
         this.select(command.door);
@@ -630,6 +745,9 @@ export class DisplayApp {
       }
       case 'counts':
         this.toggleCounts(command.shown);
+        break;
+      case 'pass':
+        this.pass();
         break;
       case 'newGame':
         this.startNewGame();
@@ -738,7 +856,7 @@ export class DisplayApp {
       this.mode.startWave();
     } else {
       this.phase = 'idle';
-      if (animate) this.particles.setAmbient('snow', SNOW, 3);
+      if (animate) this.particles.setAmbient('snow', SNOW, SNOWFALL);
     }
     this.renderStatus();
     this.broadcast();
@@ -794,14 +912,26 @@ export class DisplayApp {
 
     const key = event.key;
     const confirmKey = key === 'Enter' || key === ' ';
+    const letter = key.toLowerCase();
+
+    if (isPaused(this.game)) {
+      if (confirmKey || key === 'Escape' || letter === 'p') {
+        event.preventDefault();
+        this.handle({ type: 'pause', on: false });
+      } else if (letter === 'f') this.toggleFullscreen();
+      else if (letter === 'l') this.toggleCounts();
+      return;
+    }
 
     if (this.phase === 'reveal' || this.phase === 'finale') {
       if (confirmKey) {
         event.preventDefault();
         this.handle({ type: 'next' });
-      } else if (key.toLowerCase() === 'u') this.handle({ type: 'undo' });
-      else if (key.toLowerCase() === 'f') this.toggleFullscreen();
-      else if (key.toLowerCase() === 'l') this.toggleCounts();
+      } else if (letter === 'u') this.handle({ type: 'undo' });
+      else if (letter === 'f') this.toggleFullscreen();
+      else if (letter === 'l') this.toggleCounts();
+      // "Aussetzen" or "skip": the person is not in the room
+      else if (letter === 'a' || letter === 's') this.handle({ type: 'pass' });
       return;
     }
 
@@ -838,7 +968,10 @@ export class DisplayApp {
       this.renderStatus();
       return;
     }
-    switch (key.toLowerCase()) {
+    switch (letter) {
+      case 'p':
+        this.handle({ type: 'pause', on: true });
+        break;
       case 'z': // "Zufall"
       case 'r': // "random"
         this.handle({ type: 'random' });

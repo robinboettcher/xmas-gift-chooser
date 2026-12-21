@@ -117,11 +117,15 @@ export function adjustGame(state: GameState, players: readonly RosterEntry[]): G
     if (!taken.has(number)) doors.push({ number });
   }
 
-  return {
+  const adjusted: GameState = {
     ...state,
     roster: players.map(({ id, gifts }) => ({ id, gifts })),
     doors,
   };
+  // somebody who passed for the door in the reveal may have left the party since
+  const passed = state.passed?.filter((id) => players.some((p) => p.id === id));
+  if (passed === undefined || passed.length === 0) return without(adjusted, 'passed');
+  return { ...adjusted, passed };
 }
 
 export type OpenError = 'unknown-door' | 'already-open' | 'reveal-open';
@@ -149,7 +153,17 @@ export function openDoor(
 
   const pool = state.roster.map((r) => ({ id: r.id, remaining: remainingFor(state, r.id) }));
   const winner = drawPlayer(pool, lastDrawn(state), rng);
+  return withDoorFor(state, number, winner, photosOf, rng);
+}
 
+/** Puts a person and their photo for this gift behind a closed door and reveals it. */
+function withDoorFor(
+  state: GameState,
+  number: number,
+  winner: string,
+  photosOf: (playerId: string) => readonly string[],
+  rng: Rng,
+): GameState {
   const shown = state.history.flatMap((n) => {
     const door = findDoor(state, n);
     return door?.openedBy === winner && door.photo !== undefined ? [door.photo] : [];
@@ -168,15 +182,15 @@ export function openDoor(
   };
 }
 
-function without<K extends keyof GameState>(state: GameState, key: K): GameState {
+function without<K extends keyof GameState>(state: GameState, ...keys: K[]): GameState {
   const copy = { ...state };
-  delete copy[key];
+  for (const key of keys) delete copy[key];
   return copy;
 }
 
 /** Closes the large reveal. The door stays open. */
 export function closeReveal(state: GameState): GameState {
-  return state.reveal === undefined ? state : without(state, 'reveal');
+  return state.reveal === undefined ? state : without(state, 'reveal', 'passed');
 }
 
 /** Closes the door opened last and gives the person their gift and photo back. */
@@ -190,7 +204,50 @@ export function undo(state: GameState): GameState {
       history: state.history.slice(0, -1),
     },
     'reveal',
+    'passed',
   );
+}
+
+/* ---------- passing: the person drawn is not in the room ---------- */
+
+/** People who could take over the door in the reveal: a gift left, and not passed for it yet. */
+function standIns(state: GameState): { id: string; remaining: number }[] {
+  const door = state.reveal === undefined ? undefined : findDoor(state, state.reveal);
+  if (!door || door.openedBy === undefined) return [];
+  const out = new Set([door.openedBy, ...(state.passed ?? [])]);
+  const before = undo(state);
+  return before.roster
+    .filter((r) => !out.has(r.id))
+    .map((r) => ({ id: r.id, remaining: remainingFor(before, r.id) }))
+    .filter((candidate) => candidate.remaining > 0);
+}
+
+/** True while a reveal stands and somebody else could unwrap this gift instead. */
+export function canPass(state: GameState): boolean {
+  return standIns(state).length > 0;
+}
+
+/**
+ * The person in the reveal is not there: they keep their gift for later and
+ * the door is drawn again among the others. Whoever passed for this door is
+ * not drawn for it again. Returns the state unchanged if nobody can step in.
+ */
+export function passDoor(
+  state: GameState,
+  photosOf: (playerId: string) => readonly string[],
+  rng: Rng,
+): GameState {
+  const number = state.reveal;
+  const absent = number === undefined ? undefined : findDoor(state, number)?.openedBy;
+  const candidates = standIns(state);
+  if (number === undefined || absent === undefined || candidates.length === 0) return state;
+
+  const before = undo(state);
+  const winner = drawPlayer(candidates, lastDrawn(before), rng);
+  return {
+    ...withDoorFor(before, number, winner, photosOf, rng),
+    passed: [...(state.passed ?? []), absent],
+  };
 }
 
 export function setSound(state: GameState, sound: boolean): GameState {
@@ -205,6 +262,18 @@ export function showsCounts(state: GameState): boolean {
 export function setCounts(state: GameState, shown: boolean): GameState {
   if (showsCounts(state) === shown) return state;
   return shown ? without(state, 'counts') : { ...state, counts: false };
+}
+
+/** True while the party takes a break. */
+export function isPaused(state: GameState): boolean {
+  return state.paused === true;
+}
+
+/** A break starts between two doors only, never while a reveal stands. */
+export function setPaused(state: GameState, paused: boolean): GameState {
+  if (isPaused(state) === paused) return state;
+  if (paused && state.reveal !== undefined) return state;
+  return paused ? { ...state, paused: true } : without(state, 'paused');
 }
 
 /* ---------- consistency ---------- */
@@ -235,5 +304,13 @@ export function isConsistent(state: GameState): boolean {
   if (state.reveal !== undefined && state.reveal !== state.history[state.history.length - 1]) {
     return false;
   }
+  if (state.passed !== undefined) {
+    // only for the door in the reveal, and never the person who has it now
+    const holder = state.reveal === undefined ? undefined : findDoor(state, state.reveal)?.openedBy;
+    if (holder === undefined || state.passed.includes(holder)) return false;
+    if (new Set(state.passed).size !== state.passed.length) return false;
+    if (!state.passed.every((id) => state.roster.some((r) => r.id === id))) return false;
+  }
+  if (state.paused === true && state.reveal !== undefined) return false;
   return true;
 }
