@@ -5,6 +5,20 @@
 
 An advent calendar for Christmas Eve that decides who unwraps the next present: every gift is a door on the TV, and opening a door reveals a name. It runs on a laptop next to the TV, is controlled from any phone or tablet in the room, and works without internet.
 
+**Start it with one command**, with Docker:
+
+```sh
+docker run -d --name xmas-gift-chooser --restart unless-stopped -p 8080:8080 -v xmas-gift-chooser-data:/app/data --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true ghcr.io/robinboettcher/xmas-gift-chooser:latest
+```
+
+or with [Podman](https://podman.io/):
+
+```sh
+podman run -d --name xmas-gift-chooser -p 8080:8080 -v xmas-gift-chooser-data:/app/data --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true ghcr.io/robinboettcher/xmas-gift-chooser:latest
+```
+
+Then open <http://localhost:8080> on the laptop next to the TV. The [quick start](#quick-start) explains the rest, and the [notes on this command](#without-compose) say where your data is kept and how to stop the app.
+
 ![The calendar on the TV with a few doors already open](docs/screenshot-calendar.jpg)
 
 |                          The reveal on the TV                          |                                    The remote on a phone                                    |
@@ -67,7 +81,7 @@ docker compose up -d
 
 It reads `compose.yaml`, downloads the image if it is not on the machine yet, creates the container `xmas-gift-chooser` and starts it in the background (`-d`). The app answers at <http://localhost:8080> a few seconds later, and `docker compose ps` shows `healthy` after about half a minute.
 
-The same steps in detail follow under [With Docker Compose](#with-docker-compose). To start without `compose.yaml`, one longer command does the same: [Without Compose](#without-compose). After either, continue with the [first steps](#first-steps).
+The same steps in detail follow under [With Docker Compose](#with-docker-compose). To start without `compose.yaml`, the command at the [top of this page](#xmas-gift-chooser) does the same in one line; notes on it are under [Without Compose](#without-compose). After either, continue with the [first steps](#first-steps).
 
 ### With Docker Compose
 
@@ -97,19 +111,7 @@ If the image cannot be downloaded, Compose builds it from the source code instea
 
 ### Without Compose
 
-One command starts the app, with Docker or with [Podman](https://podman.io/). There is nothing to download by hand, and neither `docker compose` nor `podman compose` has to be installed.
-
-With Docker:
-
-```sh
-docker run -d --name xmas-gift-chooser --restart unless-stopped -p 8080:8080 -v xmas-gift-chooser-data:/app/data --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true ghcr.io/robinboettcher/xmas-gift-chooser:latest
-```
-
-With Podman:
-
-```sh
-podman run -d --name xmas-gift-chooser -p 8080:8080 -v xmas-gift-chooser-data:/app/data --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true ghcr.io/robinboettcher/xmas-gift-chooser:latest
-```
+The `docker run` or `podman run` command at the [top of this page](#xmas-gift-chooser) starts the app. There is nothing to download by hand, and neither `docker compose` nor `podman compose` has to be installed.
 
 - On Windows, Podman needs one extra step before phones can reach the app: [Podman on Windows](docs/podman-on-windows.md).
 - People, photos and the chosen language are kept in the volume `xmas-gift-chooser-data`. No folder has to be prepared, also not on Linux.
@@ -138,7 +140,7 @@ Type it into the address box on the setup page or under the phone symbol. To kee
 
 Everything on this page also works with [Podman](https://podman.io/): write `podman` instead of `docker`.
 
-`podman compose up -d` only works if a Compose provider such as `podman-compose` is installed. Without one, use the `podman run` command from [Without Compose](#without-compose); it needs nothing else.
+`podman compose up -d` only works if a Compose provider such as `podman-compose` is installed. Without one, use the `podman run` command at the [top of this page](#xmas-gift-chooser); it needs nothing else.
 
 With `podman compose` on Linux, where Podman usually runs without root, the data folder is handed to the app in Podman's own way, instead of the `sudo chown` from the quick start:
 
