@@ -9,17 +9,33 @@ npm ci
 npm run dev
 ```
 
-Node.js 22 or newer is required. `npm ci` also activates the Git hook that checks commit messages.
+Node.js 22 or newer is required. `npm ci` also activates the Git hook that checks commit messages. `npm run dev` starts the server on port 8080 and Vite on <http://localhost:5173> (TV page) and <http://localhost:5173/remote> (remote).
 
-Before you push, run what the CI runs:
+| Command                | What it does                               |
+| ---------------------- | ------------------------------------------ |
+| `npm test`             | unit and integration tests (Vitest)        |
+| `npm run lint`         | ESLint                                     |
+| `npm run typecheck`    | TypeScript, client and server              |
+| `npm run format`       | Prettier, rewrites the files               |
+| `npm run format:check` | Prettier, only checks                      |
+| `npm run build`        | client into `dist`, server into `build`    |
+| `npm start`            | runs the built app like the container does |
 
-```sh
-npm run lint
-npm run format:check
-npm run typecheck
-npm test
-npm run build
+Before you push, run what the CI runs: `lint`, `format:check`, `typecheck`, `test` and `build`.
+
+## Where things are
+
+```text
+src/core      rules of the game: draw, state, storage (no DOM)
+src/shared    schemas for config, state and messages, used by client and server
+src/net       API client and WebSocket link
+src/ui        TV page (display), remote, setup and shared parts
+src/ui/i18n   every text of the interface, in German and English
+src/styles    design tokens and styles
+server        HTTP API, photo store, WebSocket relay, security
 ```
+
+The TV page owns the game. The server stores people and photos and relays messages between TV and remotes; it never draws.
 
 ## Conventions
 

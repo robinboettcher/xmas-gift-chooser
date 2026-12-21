@@ -33,7 +33,7 @@ The app speaks English and German. The screenshots show the built-in sample data
 
 - One door per gift. Behind each door waits a person, drawn at the moment the door opens.
 - Fair draw: everybody unwraps exactly as many gifts as were entered, and nobody is up twice in a row unless it cannot be avoided.
-- A small show for every door with light, particles and sound. Four looks take turns, and the sounds change from door to door: knocking, the opening door and a short tune for the name, often the first notes of an old carol. The last door gets a longer moment, and a finale closes the evening.
+- A small show for every door with light, particles and sound. Looks and tunes change from door to door, the last door gets a longer moment, and a finale closes the evening.
 - Optional photos. With several photos per person, the calendar shows a different one each time.
 - Remote control in the browser of any phone or tablet (iOS and Android). Nothing to install, several devices at once.
 - Setup inside the app, on the laptop or on the phone. No files to edit.
@@ -70,36 +70,25 @@ ghcr.io/robinboettcher/xmas-gift-chooser:latest
 - **Downloaded once.** The first start fetches about 70 MB. After that the app starts without internet.
 - **Versions.** `latest` follows `main`. Every release also gets a fixed tag, for example `1.2.0`. Write it instead of `latest` to stay on a version you have tried.
 
-Two things have to be there before the first start:
-
-1. **Docker.** Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and start it. It is ready when `docker version` in a terminal lists a client and a server.
-2. **The file `compose.yaml`**, if you start with Compose. It tells Docker which image to fetch, which port to open and where to keep your people and photos. You get it with the rest of this repository (step 2 below); the single file in an empty folder is enough too.
-
-Then one command, run in the folder with `compose.yaml`, fetches the image and starts the app:
-
-```sh
-docker compose up -d
-```
-
-It reads `compose.yaml`, downloads the image if it is not on the machine yet, creates the container `xmas-gift-chooser` and starts it in the background (`-d`). The app answers at <http://localhost:8080> a few seconds later, and `docker compose ps` shows `healthy` after about half a minute.
-
-The same steps in detail follow under [With Docker Compose](#with-docker-compose). To start without `compose.yaml`, the command at the [top of this page](#xmas-gift-chooser) does the same in one line; notes on it are under [Without Compose](#without-compose). After either, continue with the [first steps](#first-steps).
+Start it with the one-line command at the [top of this page](#xmas-gift-chooser) (notes on it are under [Without Compose](#without-compose)) or with Docker Compose. After either, continue with the [first steps](#first-steps).
 
 ### With Docker Compose
 
-1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and start it.
-2. Get the files, either with Git or as a ZIP file (**Code → Download ZIP** on GitHub, then unpack it; the folder is then called `xmas-gift-chooser-main`):
+1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and start it. It is ready when `docker version` in a terminal lists a client and a server.
+2. Get the files, either with Git or as a ZIP file (**Code → Download ZIP** on GitHub, then unpack it; the folder is then called `xmas-gift-chooser-main`). Only `compose.yaml` is needed: it tells Docker which image to fetch, which port to open and where to keep your people and photos.
 
    ```sh
    git clone https://github.com/robinboettcher/xmas-gift-chooser.git
    cd xmas-gift-chooser
    ```
 
-3. Open a terminal in that folder (Windows 11: right-click the folder → **Open in Terminal**) and start the app. The first start downloads the ready-made image, which takes a minute or two.
+3. Open a terminal in that folder (Windows 11: right-click the folder → **Open in Terminal**) and start the app:
 
    ```sh
    docker compose up -d
    ```
+
+   The first start downloads the image, which takes a minute or two. The app then runs in the background and answers at <http://localhost:8080> a few seconds later.
 
    Linux only: the app runs as user 1000 and needs to own its data folder. Run this once before the first start:
 
@@ -115,7 +104,6 @@ If the image cannot be downloaded, Compose builds it from the source code instea
 
 The `docker run` or `podman run` command at the [top of this page](#xmas-gift-chooser) starts the app. There is nothing to download by hand, and neither `docker compose` nor `podman compose` has to be installed.
 
-- On Windows, Podman needs one extra step before phones can reach the app: [Podman on Windows](docs/podman-on-windows.md).
 - People, photos and the chosen language are kept in the volume `xmas-gift-chooser-data`. No folder has to be prepared, also not on Linux.
 - Settings from the [Configuration](#configuration) section are passed with `-e` in front of the image name, for example `-e PUBLIC_HOST=192.168.0.42`.
 - `docker stop xmas-gift-chooser` stops the app and `docker start xmas-gift-chooser` starts it again (the same with `podman`).
@@ -140,7 +128,7 @@ Type it into the address box on the setup page or under the phone symbol. To kee
 
 ### Podman instead of Docker
 
-Everything on this page also works with [Podman](https://podman.io/): write `podman` instead of `docker`.
+Everything on this page also works with [Podman](https://podman.io/): write `podman` instead of `docker`. On Windows, Podman needs one extra step before phones can reach the app: [Podman on Windows](docs/podman-on-windows.md).
 
 `podman compose up -d` only works if a Compose provider such as `podman-compose` is installed. Without one, use the `podman run` command at the [top of this page](#xmas-gift-chooser); it needs nothing else.
 
@@ -151,8 +139,6 @@ mkdir -p data && podman unshare chown 1000:1000 data
 ```
 
 Tested with Podman 4.9 on Linux, with and without root.
-
-On Windows, Podman needs one extra step before phones can reach the app: [Podman on Windows](docs/podman-on-windows.md).
 
 ## Configuration
 
@@ -185,9 +171,9 @@ The names of buttons are given in English, with the German ones in brackets.
 
 The menu (`···`) on the remote offers a random door, undo, a break, the list of people, a new calendar, hiding the list of gifts and the other language. Undo takes back the last door, as often as you like, also while a door is opening.
 
-If the person who was drawn is not in the room, press **Skip** (**Aussetzen**) instead of **Next**, on the TV, on the remote or with the key `S` (`A` works too). The door is drawn again among the others, the TV names who sits this one out, and that person keeps the gift for a later door, so in the end everybody still unwraps all their gifts. The button disappears when nobody else has a gift left.
+If the person who was drawn is not in the room, press **Skip** (**Aussetzen**) instead of **Next**, or the key `S` or `A`. The door is drawn again among the others, and the person keeps the gift for a later door. The button disappears when nobody else has a gift left.
 
-For dinner or any other break, choose **Break** (**Pause**): the pause symbol in the bar at the top of the TV, the key `P` or the menu of the remote. A calm picture covers the calendar, and no door can be opened by accident. **Continue** (**Weiter spielen**) on the TV or the remote ends the break, and so do `Enter`, `Space`, `Esc` and `P`. A break starts between two doors, not while a name is shown.
+For dinner, choose **Break** (**Pause**): the pause symbol at the top of the TV, the key `P` or the menu of the remote. A calm picture covers the calendar until somebody presses **Continue** (**Weiter spielen**). A break starts between two doors, not while a name is shown.
 
 People, gift counts and photos can be changed during the evening, and the open doors stay open. A gift that turns up late gets a new door at the end of the calendar; a gift that was counted twice takes a closed door away. Only removing somebody who already unwrapped a gift, or giving them fewer gifts than they unwrapped, starts a new calendar, after a confirmation.
 
@@ -254,37 +240,7 @@ Details and how to report a problem: [SECURITY.md](SECURITY.md).
 
 ## Development
 
-You need Node.js 22 or newer.
-
-```sh
-npm ci
-npm run dev
-```
-
-`npm run dev` starts the server on port 8080 and Vite on <http://localhost:5173> (TV page) and <http://localhost:5173/remote> (remote).
-
-| Command             | What it does                               |
-| ------------------- | ------------------------------------------ |
-| `npm test`          | unit and integration tests (Vitest)        |
-| `npm run lint`      | ESLint                                     |
-| `npm run typecheck` | TypeScript, client and server              |
-| `npm run format`    | Prettier                                   |
-| `npm run build`     | client into `dist`, server into `build`    |
-| `npm start`         | runs the built app like the container does |
-
-```text
-src/core      rules of the game: draw, state, storage (no DOM)
-src/shared    schemas for config, state and messages, used by client and server
-src/net       API client and WebSocket link
-src/ui        TV page (display), remote, setup and shared parts
-src/ui/i18n   every text of the interface, in German and English
-src/styles    design tokens and styles
-server        HTTP API, photo store, WebSocket relay, security
-```
-
-The TV page owns the game. The server stores people and photos and relays messages between TV and remotes; it never draws.
-
-Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/); a Git hook and the CI check them. More in [CONTRIBUTING.md](CONTRIBUTING.md).
+The app is written in TypeScript and needs Node.js 22 or newer. `npm ci` and `npm run dev` start it from the source code. Commands, the layout of the code and the conventions are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
