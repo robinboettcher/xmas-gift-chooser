@@ -142,6 +142,8 @@ export const GameStateSchema = v.strictObject({
   /** door number whose large reveal is currently shown */
   reveal: v.optional(DoorNumber),
   sound: v.boolean(),
+  /** false hides how many gifts everybody has left, for more suspense; missing means shown */
+  counts: v.optional(v.boolean()),
 });
 export type GameState = v.InferOutput<typeof GameStateSchema>;
 
@@ -157,6 +159,8 @@ export const CommandSchema = v.variant('type', [
   v.strictObject({ type: v.literal('undo') }),
   v.strictObject({ type: v.literal('random') }),
   v.strictObject({ type: v.literal('newGame') }),
+  /** shows or hides how many gifts everybody has left */
+  v.strictObject({ type: v.literal('counts'), shown: v.boolean() }),
 ]);
 export type Command = v.InferOutput<typeof CommandSchema>;
 

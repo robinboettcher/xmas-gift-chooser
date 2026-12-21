@@ -55,6 +55,8 @@ export const en: Messages = {
     soundOff: 'Turn sound off',
     soundOn: 'Turn sound on',
     fullscreen: 'Full screen',
+    hideGifts: 'Hide the list of gifts',
+    showGifts: 'Show the list of gifts',
     randomKey: 'R',
     setupOnPhone: 'Rather set things up on a phone or tablet?',
     connectRemote: 'Connect a remote',
@@ -73,6 +75,19 @@ export const en: Messages = {
       'For a phone or tablet to find the laptop, its address on the Wi-Fi is needed once.',
     qrLabel: (url) => `QR code for ${url}`,
     scan: 'Scan the QR code with the camera. The device must be on the same Wi-Fi as the laptop.',
+    noneConnected: 'No phone or tablet is connected yet.',
+    connected: (count) =>
+      count === 1 ? '1 device is connected.' : `${count} devices are connected.`,
+    helpTitle: 'The phone cannot open the page?',
+    helpWifi:
+      'Phone and laptop must be on the same Wi-Fi. A guest Wi-Fi often keeps devices apart.',
+    helpTestBefore: 'Test the address here on the laptop first: ',
+    helpTestLink: 'open the remote in a new tab',
+    helpTestAfter: '.',
+    helpFirewall:
+      'It opens on the laptop, but not on the phone? Then the firewall of the laptop blocks it. On Windows, set the Wi-Fi to "Private network" and allow Docker in the firewall.',
+    helpLaptop:
+      'It does not open on the laptop either? Then the address is wrong, or Podman is running on Windows: that needs one more step, see "Podman on Windows" in the README.',
   },
 
   pin: {
@@ -136,7 +151,7 @@ export const en: Messages = {
     photoNotSaved: 'A photo could not be saved.',
     saveFailed: 'Saving did not work. Please try again.',
     structuralText:
-      'You changed people or gifts. This starts a new calendar, and all opened doors are closed again.',
+      'Somebody who already unwrapped gifts was removed, or now has fewer gifts than they unwrapped. This starts a new calendar, and all opened doors are closed again.',
   },
 
   remote: {
@@ -153,5 +168,7 @@ export const en: Messages = {
     connecting: 'Connecting …',
     openDoor: (door) => `Open door ${door}`,
     editPlayers: 'Edit players',
+    hideGifts: 'Hide the gift list on the TV',
+    showGifts: 'Show the gift list on the TV',
   },
 };

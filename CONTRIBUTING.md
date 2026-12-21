@@ -32,6 +32,10 @@ npm run build
 - Keep commits small. Every commit builds and passes the tests.
 - **Privacy:** never commit real names, photos, addresses or PINs. Use the sample people ("Person 1") and circles with initials in tests and screenshots.
 
+## Releases
+
+A release is a tag on `main` of the form `v1.2.3`. For such a tag the CI publishes the image with the fixed tags `1.2.3` and `1.2`, next to `latest`, which follows `main`. Before tagging, set the same version in `package.json`.
+
 ## Design notes
 
 - `src/core` holds the rules of the game and stays free of DOM and network code. Changes there need tests.

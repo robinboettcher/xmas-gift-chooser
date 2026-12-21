@@ -4,6 +4,7 @@
  * anything happens.
  */
 import {
+  adjustGame,
   canOpen,
   closeReveal,
   closedDoors,
@@ -13,8 +14,11 @@ import {
   newGame,
   openDoor,
   randomClosedDoor,
+  setCounts,
   setSound,
+  showsCounts,
   undo,
+  unwrappedBy,
 } from '../../core/game';
 import { clearGame, loadGame, saveGame } from '../../core/storage';
 import type { Config, GameState, Player } from '../../core/types';
@@ -28,6 +32,7 @@ import { icon, type IconName } from '../icons';
 import { pinScreen } from '../pin';
 import { createSetup, type SetupView } from '../setup/setup';
 import { afterwardsText, openError, statusLine, type StatusLine } from '../text';
+import { keepAwake } from '../wake-lock';
 import { Finale } from './finale';
 import { ParticleField } from './fx/particles';
 import { Sound } from './fx/sound';
@@ -35,7 +40,7 @@ import { SoundPicker } from './fx/soundscape';
 import { pickVariant } from './fx/variants';
 import { colorIndexOf } from './mode';
 import { DoorsMode, type DoorShow } from './modes/doors/doors';
-import { remoteCard } from './remote-link';
+import { remoteCard, setRemoteCount } from './remote-link';
 import { Reveal, type RevealContent } from './reveal';
 import { Sidebar } from './sidebar';
 
@@ -85,6 +90,7 @@ export class DisplayApp {
     tx((m) => m.display.soundHint),
   );
   private soundButton!: HTMLButtonElement;
+  private countsButton!: HTMLButtonElement;
   private hintShown = false;
   private hintTimer = 0;
   private modeMounted = false;
@@ -111,6 +117,8 @@ export class DisplayApp {
     this.sound.whenUnlocked(() => this.renderSoundHint());
     onLanguage(this, () => this.relabel());
     window.addEventListener('keydown', (event) => this.onKey(event));
+    // the laptop must not dim the TV picture or fall asleep during the evening
+    keepAwake();
     window.addEventListener('resize', () => this.sidebar.placeHighlight(false));
     document.addEventListener('fullscreenchange', () => this.sidebar.placeHighlight(false));
 
@@ -187,10 +195,26 @@ export class DisplayApp {
   private syncGame(): boolean {
     if (!this.config) return false;
     let game = this.game ?? loadGame(localStorage);
-    if (game && !matchesRoster(game, this.config.players)) game = null;
+    const previous = game;
+    if (game && !matchesRoster(game, this.config.players)) {
+      // A gift turned up late or somebody joined: a calendar with open doors
+      // keeps them and only gains or loses closed doors. Without an open
+      // door a new calendar is just as good and has its numbers mixed again.
+      game = game.history.length > 0 ? adjustGame(game, this.config.players) : null;
+      if (game) {
+        saveGame(localStorage, game);
+        // the doors changed: a running show ends, an open reveal stays open
+        this.resetShow();
+      }
+    }
     const fresh = game === null;
     if (fresh) {
-      game = newGame(this.config.players, Math.random, this.game?.sound ?? true);
+      game = newGame(
+        this.config.players,
+        Math.random,
+        previous?.sound ?? true,
+        previous ? showsCounts(previous) : true,
+      );
       saveGame(localStorage, game);
       this.resetShow();
     }
@@ -235,6 +259,7 @@ export class DisplayApp {
       variant: 'display',
       config: this.config,
       gameRunning: running,
+      unwrapped: (id) => (this.game ? unwrappedBy(this.game, id) : 0),
       intro: remoteCard(this.publicHost, (m) =>
         firstRun ? m.display.setupOnPhone : m.common.remote,
       ),
@@ -294,6 +319,7 @@ export class DisplayApp {
     const game = this.game;
     if (!game) return;
     const revealDoor = game.reveal;
+    this.gameEl.classList.toggle('game--secret', !showsCounts(game));
 
     if (full || this.phase === 'idle') {
       this.mode.setAway(revealDoor ?? null);
@@ -354,7 +380,7 @@ export class DisplayApp {
       name: player?.name ?? '',
       photo,
       colorIndex: colorIndexOf(this.players, entry?.openedBy),
-      afterwards: afterwardsText(game, this.players, door),
+      afterwards: showsCounts(game) ? afterwardsText(game, this.players, door) : '',
     };
   }
 
@@ -423,6 +449,12 @@ export class DisplayApp {
       this.toggleSound();
       this.soundButton.blur();
     });
+    // the same for the button that hides how many gifts everybody has left
+    this.countsButton = h('button', { class: 'tool', type: 'button' }, icon('eye'));
+    this.countsButton.addEventListener('click', () => {
+      this.toggleCounts();
+      this.countsButton.blur();
+    });
     this.tools.append(
       this.tool(
         (m) => m.common.randomDoor,
@@ -446,6 +478,7 @@ export class DisplayApp {
         'phone',
         () => this.showRemoteSheet(),
       ),
+      this.countsButton,
       this.soundButton,
       this.tool(
         (m) => m.display.fullscreen,
@@ -464,6 +497,13 @@ export class DisplayApp {
     this.soundButton.title = label;
     this.soundButton.setAttribute('aria-label', label);
     this.soundButton.setAttribute('aria-pressed', String(!on));
+
+    const shown = this.game ? showsCounts(this.game) : true;
+    replace(this.countsButton, icon(shown ? 'eye' : 'eyeOff'));
+    const countsLabel = shown ? t().display.hideGifts : t().display.showGifts;
+    this.countsButton.title = `${countsLabel} (L)`;
+    this.countsButton.setAttribute('aria-label', countsLabel);
+    this.countsButton.setAttribute('aria-pressed', String(!shown));
   }
 
   /**
@@ -489,6 +529,23 @@ export class DisplayApp {
     this.setGame(setSound(this.game, !this.game.sound));
     this.sound.setEnabled(this.game.sound);
     this.renderSoundHint();
+    this.renderTools();
+    this.broadcast();
+  }
+
+  /**
+   * Shows or hides how many gifts everybody has left: the list at the side
+   * and the line below the name. Hidden, nobody can count along.
+   */
+  private toggleCounts(shown?: boolean): void {
+    const game = this.game;
+    if (!game) return;
+    const next = setCounts(game, shown ?? !showsCounts(game));
+    if (next === game) return;
+    this.setGame(next);
+    this.gameEl.classList.toggle('game--secret', !showsCounts(next));
+    if (next.reveal !== undefined) this.reveal.relabel(this.revealContent(next.reveal));
+    this.renderSidebar();
     this.renderTools();
     this.broadcast();
   }
@@ -540,6 +597,7 @@ export class DisplayApp {
     } else if (message.type === 'presence') {
       const changed = message.remotes !== this.remotes;
       this.remotes = message.remotes;
+      setRemoteCount(message.remotes);
       if (changed && this.view === 'game') this.renderRemoteHint();
     } else {
       this.handle(message);
@@ -573,6 +631,9 @@ export class DisplayApp {
         if (door !== undefined) void this.open(door);
         break;
       }
+      case 'counts':
+        this.toggleCounts(command.shown);
+        break;
       case 'newGame':
         this.startNewGame();
         break;
@@ -666,7 +727,10 @@ export class DisplayApp {
     await this.mode.settle(door, () => {
       if (id !== this.showId) return;
       this.renderStatus();
-      if (winner !== undefined) this.sidebar.unwrap(this.players, closed, winner, animate);
+      if (winner !== undefined) {
+        // a hidden list has no gift box that could dissolve
+        this.sidebar.unwrap(this.players, closed, winner, animate && showsCounts(closed));
+      }
       this.renderRemoteHint();
     });
     if (id !== this.showId) return;
@@ -701,8 +765,9 @@ export class DisplayApp {
   private startNewGame(): void {
     if (!this.config) return;
     const sound = this.game?.sound ?? true;
+    const counts = this.game ? showsCounts(this.game) : true;
     this.resetShow();
-    this.game = newGame(this.config.players, Math.random, sound);
+    this.game = newGame(this.config.players, Math.random, sound, counts);
     saveGame(localStorage, this.game);
     this.restore(true);
     void this.mode.intro();
@@ -739,6 +804,7 @@ export class DisplayApp {
         this.handle({ type: 'next' });
       } else if (key.toLowerCase() === 'u') this.handle({ type: 'undo' });
       else if (key.toLowerCase() === 'f') this.toggleFullscreen();
+      else if (key.toLowerCase() === 'l') this.toggleCounts();
       return;
     }
 
@@ -785,6 +851,9 @@ export class DisplayApp {
         break;
       case 'f':
         this.toggleFullscreen();
+        break;
+      case 'l': // the list of gifts
+        this.toggleCounts();
         break;
     }
   }

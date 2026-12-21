@@ -93,6 +93,8 @@ describe('relay', () => {
       { type: 'next' },
       { type: 'undo' },
       { type: 'random' },
+      { type: 'counts', shown: false },
+      { type: 'counts', shown: true },
       { type: 'newGame' },
     ];
     for (const command of commands) remote.send(JSON.stringify(command));
@@ -113,6 +115,16 @@ describe('relay', () => {
     expect(toDisplay.messages.every((m) => m.type === 'presence')).toBe(true);
   });
 
+  it('passes on a state that hides the gift counts', async () => {
+    const { display, toRemote } = await pair();
+    const secret = { ...snapshot, game: { ...snapshot.game, counts: false } };
+    display.send(JSON.stringify({ type: 'state', snapshot: secret }));
+    expect(await toRemote.waitFor((m) => m.type === 'state')).toEqual({
+      type: 'state',
+      snapshot: secret,
+    });
+  });
+
   it('drops messages that do not match the schema', async () => {
     const { display, remote, toDisplay, toRemote } = await pair();
     const fromRemote: unknown[] = [
@@ -122,6 +134,8 @@ describe('relay', () => {
       { type: 'open', door: 0 },
       { type: 'open', door: 1e9 },
       { type: 'shutdown' },
+      { type: 'counts' },
+      { type: 'counts', shown: 'no' },
       { type: 'state', snapshot },
       { type: 'configChanged' },
       { type: 'presence', displays: 5, remotes: 5 },

@@ -415,6 +415,46 @@ body {
   -webkit-user-select: text;
 }
 
+/* below the QR code: whether a device is connected, and help if none is */
+.remote-card__footer {
+  display: grid;
+  gap: 0.5em;
+  margin-top: 0.9em;
+  padding-top: 0.8em;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.9em;
+  line-height: 1.4;
+}
+
+.remote-card__footer:empty {
+  display: none;
+}
+
+.remote-card__status--ok {
+  color: var(--paper);
+  font-weight: 600;
+}
+
+.remote-card__help summary {
+  color: var(--paper);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.remote-card__help ol {
+  display: grid;
+  gap: 0.45em;
+  margin: 0.6em 0 0;
+  padding-left: 1.4em;
+  list-style: decimal;
+}
+
+.remote-card__help a {
+  color: var(--gold);
+  text-underline-offset: 0.15em;
+}
+
 .remote-card__form {
   display: grid;
   gap: 0.4em;

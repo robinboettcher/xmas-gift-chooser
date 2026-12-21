@@ -72,6 +72,8 @@ export const de = {
     soundOff: 'Ton aus',
     soundOn: 'Ton an',
     fullscreen: 'Vollbild',
+    hideGifts: 'Geschenkeliste ausblenden',
+    showGifts: 'Geschenkeliste einblenden',
     /** key that opens a random door, next to "z" which always works */
     randomKey: 'Z',
     setupOnPhone: 'Lieber bequem am Handy oder Tablet einrichten?',
@@ -91,6 +93,19 @@ export const de = {
       'Damit Handy oder Tablet den Laptop finden, braucht es einmal seine Adresse im WLAN.',
     qrLabel: (url: string): string => `QR-Code für ${url}`,
     scan: 'QR-Code mit der Kamera scannen. Das Gerät muss im selben WLAN sein wie der Laptop.',
+    noneConnected: 'Noch ist kein Handy oder Tablet verbunden.',
+    connected: (count: number): string =>
+      count === 1 ? '1 Gerät ist verbunden.' : `${count} Geräte sind verbunden.`,
+    helpTitle: 'Das Handy kann die Seite nicht öffnen?',
+    helpWifi:
+      'Handy und Laptop müssen im selben WLAN sein. Ein Gast-WLAN trennt Geräte oft voneinander.',
+    helpTestBefore: 'Teste die Adresse zuerst hier am Laptop: ',
+    helpTestLink: 'Fernbedienung in einem neuen Tab öffnen',
+    helpTestAfter: '.',
+    helpFirewall:
+      'Sie öffnet sich am Laptop, aber nicht am Handy? Dann blockiert die Firewall des Laptops. Unter Windows das WLAN auf „Privates Netzwerk“ stellen und Docker in der Firewall erlauben.',
+    helpLaptop:
+      'Sie öffnet sich auch am Laptop nicht? Dann stimmt die Adresse nicht, oder es läuft Podman unter Windows: Dafür braucht es einen Schritt mehr, siehe „Podman on Windows“ in der README.',
   },
 
   pin: {
@@ -156,7 +171,7 @@ export const de = {
     photoNotSaved: 'Ein Foto konnte nicht gespeichert werden.',
     saveFailed: 'Das Speichern hat nicht geklappt. Bitte noch einmal versuchen.',
     structuralText:
-      'Du hast Personen oder Geschenke geändert. Dafür beginnt ein neuer Kalender, alle geöffneten Türchen werden wieder geschlossen.',
+      'Jemand, der schon ausgepackt hat, wurde entfernt oder hat jetzt weniger Geschenke als bereits ausgepackt. Dafür beginnt ein neuer Kalender, alle geöffneten Türchen werden wieder geschlossen.',
   },
 
   remote: {
@@ -173,6 +188,8 @@ export const de = {
     connecting: 'Verbinde …',
     openDoor: (door: number): string => `Türchen ${door} öffnen`,
     editPlayers: 'Mitspieler bearbeiten',
+    hideGifts: 'Geschenkeliste am Fernseher ausblenden',
+    showGifts: 'Geschenkeliste am Fernseher einblenden',
   },
 };
 
