@@ -8,7 +8,12 @@ import type { Door, GameState, Player, Rng } from './types';
 type RosterEntry = Pick<Player, 'id' | 'gifts'>;
 
 /** Creates a calendar with one door per gift, numbers shuffled across the grid. */
-export function newGame(players: readonly RosterEntry[], rng: Rng, sound = true): GameState {
+export function newGame(
+  players: readonly RosterEntry[],
+  rng: Rng,
+  sound = true,
+  counts = true,
+): GameState {
   const total = players.reduce((sum, p) => sum + p.gifts, 0);
   const numbers = shuffle(
     Array.from({ length: total }, (_, i) => i + 1),
@@ -20,6 +25,7 @@ export function newGame(players: readonly RosterEntry[], rng: Rng, sound = true)
     doors: numbers.map((number) => ({ number })),
     history: [],
     sound,
+    ...(counts ? {} : { counts: false }),
   };
 }
 
@@ -189,6 +195,16 @@ export function undo(state: GameState): GameState {
 
 export function setSound(state: GameState, sound: boolean): GameState {
   return state.sound === sound ? state : { ...state, sound };
+}
+
+/** True unless the party chose to hide how many gifts everybody has left. */
+export function showsCounts(state: GameState): boolean {
+  return state.counts !== false;
+}
+
+export function setCounts(state: GameState, shown: boolean): GameState {
+  if (showsCounts(state) === shown) return state;
+  return shown ? without(state, 'counts') : { ...state, counts: false };
 }
 
 /* ---------- consistency ---------- */

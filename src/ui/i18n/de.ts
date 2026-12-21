@@ -72,6 +72,8 @@ export const de = {
     soundOff: 'Ton aus',
     soundOn: 'Ton an',
     fullscreen: 'Vollbild',
+    hideGifts: 'Geschenkeliste ausblenden',
+    showGifts: 'Geschenkeliste einblenden',
     /** key that opens a random door, next to "z" which always works */
     randomKey: 'Z',
     setupOnPhone: 'Lieber bequem am Handy oder Tablet einrichten?',
@@ -186,6 +188,8 @@ export const de = {
     connecting: 'Verbinde …',
     openDoor: (door: number): string => `Türchen ${door} öffnen`,
     editPlayers: 'Mitspieler bearbeiten',
+    hideGifts: 'Geschenkeliste am Fernseher ausblenden',
+    showGifts: 'Geschenkeliste am Fernseher einblenden',
   },
 };
 

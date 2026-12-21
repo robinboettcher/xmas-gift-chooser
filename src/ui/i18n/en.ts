@@ -55,6 +55,8 @@ export const en: Messages = {
     soundOff: 'Turn sound off',
     soundOn: 'Turn sound on',
     fullscreen: 'Full screen',
+    hideGifts: 'Hide the list of gifts',
+    showGifts: 'Show the list of gifts',
     randomKey: 'R',
     setupOnPhone: 'Rather set things up on a phone or tablet?',
     connectRemote: 'Connect a remote',
@@ -166,5 +168,7 @@ export const en: Messages = {
     connecting: 'Connecting …',
     openDoor: (door) => `Open door ${door}`,
     editPlayers: 'Edit players',
+    hideGifts: 'Hide the gift list on the TV',
+    showGifts: 'Show the gift list on the TV',
   },
 };

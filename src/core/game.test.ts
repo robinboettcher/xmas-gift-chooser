@@ -14,7 +14,9 @@ import {
   openDoor,
   randomClosedDoor,
   remainingFor,
+  setCounts,
   setSound,
+  showsCounts,
   undo,
   unwrappedBy,
 } from './game';
@@ -197,6 +199,26 @@ describe('helpers', () => {
     const game = newGame(roster(1, 1), seededRng(1));
     expect(setSound(game, false)).toEqual({ ...game, sound: false });
     expect(setSound(game, true)).toBe(game);
+  });
+
+  it('hides and shows the gift counts without touching anything else', () => {
+    const game = newGame(roster(1, 1), seededRng(1));
+    expect(showsCounts(game)).toBe(true);
+    expect(setCounts(game, true)).toBe(game);
+    const secret = setCounts(game, false);
+    expect(showsCounts(secret)).toBe(false);
+    expect(secret).toEqual({ ...game, counts: false });
+    expect(setCounts(secret, false)).toBe(secret);
+    // shown again, the state is exactly the one from before
+    expect(setCounts(secret, true)).toEqual(game);
+    expect(isConsistent(secret)).toBe(true);
+  });
+
+  it('carries the choice to hide the counts into a new and an adjusted calendar', () => {
+    expect(showsCounts(newGame(roster(1, 1), seededRng(1), true, false))).toBe(false);
+    const secret = setCounts(newGame(roster(2, 2), seededRng(1)), false);
+    const grown = adjustGame(secret, roster(2, 3));
+    expect(grown && showsCounts(grown)).toBe(false);
   });
 
   it('rejects inconsistent states', () => {

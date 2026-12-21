@@ -15,6 +15,7 @@ export interface RevealContent {
   photo: string | undefined;
   colorIndex: number;
   /** e.g. "Danach warten noch 2 Geschenke auf …" */
+  /** how many gifts are left for the person; empty while the party hides that */
   afterwards: string;
 }
 
@@ -124,6 +125,7 @@ export class Reveal {
   relabel(content: RevealContent): void {
     this.door.textContent = t().game.doorLabel(content.door);
     this.extra.textContent = content.afterwards;
+    this.extra.hidden = content.afterwards === '';
     this.content.setAttribute('aria-label', t().game.revealLabel(content.door, content.name));
   }
 

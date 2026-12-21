@@ -3,7 +3,7 @@
  * sends and turns taps into commands. It stores nothing and decides nothing:
  * the TV page checks every command itself.
  */
-import { findDoor, isFinished, unwrappedBy } from '../../core/game';
+import { findDoor, isFinished, showsCounts, unwrappedBy } from '../../core/game';
 import type { Config, Door, GameState, Player } from '../../core/types';
 import { ApiError, getConfig } from '../../net/api';
 import { createLink, type Link, type LinkStatus } from '../../net/link';
@@ -38,6 +38,7 @@ export class RemoteApp {
   private readonly connection = h('p', { class: 'r-connection', role: 'status' });
   private readonly menuButton: HTMLButtonElement;
   private readonly menu = h('div', { class: 'r-menu', hidden: true, role: 'menu' });
+  private readonly countsLabel = document.createTextNode('');
   private readonly status = h('h1', { class: 'r-status', 'aria-live': 'polite' });
   private readonly body = h('main', { class: 'r-body' });
   private readonly grid = attrs(h('div', { class: 'r-calendar', role: 'group' }), {
@@ -276,6 +277,10 @@ export class RemoteApp {
         tx((m) => m.common.newCalendar),
         () => void this.askNewGame(),
       ),
+      // shows or hides on the TV how many gifts everybody has left
+      item(this.countsLabel, () =>
+        this.send({ type: 'counts', shown: !(this.game ? showsCounts(this.game) : true) }),
+      ),
       // the other language, named in that language
       item(
         tx((m) => m.switchTo),
@@ -285,6 +290,9 @@ export class RemoteApp {
   }
 
   private toggleMenu(open = this.menu.hidden): void {
+    // the entry names what a tap would do right now
+    const shown = this.game ? showsCounts(this.game) : true;
+    this.countsLabel.data = shown ? t().remote.hideGifts : t().remote.showGifts;
     this.menu.hidden = !open;
     this.menuButton.setAttribute('aria-expanded', String(open));
   }
@@ -490,7 +498,10 @@ export class RemoteApp {
         avatar(player?.name ?? '', Math.max(0, index), photo, 'avatar--remote-hero'),
         h('h1', { class: 'r-panel__name' }, player?.name ?? ''),
         h('p', { class: 'r-panel__text' }, t().game.unwraps),
-        h('p', { class: 'r-panel__note' }, afterwardsText(game, this.players, number)),
+        // how many gifts are left stays a secret while the party hides it
+        showsCounts(game)
+          ? h('p', { class: 'r-panel__note' }, afterwardsText(game, this.players, number))
+          : null,
       ),
     );
   }

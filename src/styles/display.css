@@ -109,6 +109,15 @@
   min-height: 0;
 }
 
+/* the party hides how many gifts everybody has left: the calendar takes the whole width */
+.game--secret .stage {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.game--secret .sidebar {
+  display: none;
+}
+
 .calendar-area {
   position: relative;
   min-width: 0;
