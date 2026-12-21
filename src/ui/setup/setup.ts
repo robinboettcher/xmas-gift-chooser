@@ -2,7 +2,7 @@
  * The setup: people, number of gifts, photos. The same view on the TV page
  * and on the remote. Everything is a draft in the browser until it is saved.
  */
-import { ApiError, putConfig, resetEverything, uploadPhoto } from '../../net/api';
+import { ApiError, photoUrl, putConfig, resetEverything, uploadPhoto } from '../../net/api';
 import { LIMITS, type Config, type ConfigInput } from '../../shared/schema';
 import { avatar } from '../avatar';
 import { confirmDialog } from '../dialog';
@@ -102,6 +102,7 @@ export function createSetup(options: SetupOptions): SetupView {
    * A running calendar keeps its open doors when people or gifts change, as
    * long as everybody who already unwrapped something stays and keeps at
    * least that many gifts. Otherwise saving starts a new calendar.
+   * The same rule as canAdjust() in core/game.ts, which decides on the TV page.
    */
   function needsNewCalendar(): boolean {
     if (!config) return true;
@@ -385,13 +386,16 @@ export function createSetup(options: SetupOptions): SetupView {
 
     async function addPhotos(files: File[]): Promise<void> {
       let failed = 0;
+      let full = false;
       for (const file of files) {
         if (player.photos.length >= LIMITS.maxPhotosPerPlayer) {
-          message.textContent = t().setup.tooManyPhotos(LIMITS.maxPhotosPerPlayer);
+          full = true;
           break;
         }
         try {
           const blob = await squarePhoto(file);
+          // removed or replaced by a fresh list while the photo was prepared
+          if (!players.includes(player)) return;
           player.photos.push({ kind: 'pending', blob, url: URL.createObjectURL(blob) });
         } catch {
           failed++;
@@ -399,7 +403,9 @@ export function createSetup(options: SetupOptions): SetupView {
       }
       updatePhotos();
       touch();
+      // after touch(), which clears the line for messages
       if (failed > 0) message.textContent = t().setup.unreadable(failed);
+      else if (full) message.textContent = t().setup.tooManyPhotos(LIMITS.maxPhotosPerPlayer);
     }
 
     const remove = h(
@@ -449,7 +455,7 @@ export function createSetup(options: SetupOptions): SetupView {
   }
 
   function photoSourceUrl(photo: DraftPhoto): string {
-    return photo.kind === 'stored' ? `/photos/${photo.file}` : photo.url;
+    return photo.kind === 'stored' ? photoUrl(photo.file) : photo.url;
   }
 
   /* ---------- actions ---------- */
@@ -474,10 +480,9 @@ export function createSetup(options: SetupOptions): SetupView {
     }
     releasePhotos(players);
     players = Array.from({ length: SAMPLE_PEOPLE }, (_, i) => ({
-      key: nextKey++,
+      ...emptyPlayer(),
       name: t().setup.samplePerson(i + 1),
       gifts: SAMPLE_GIFTS,
-      photos: [],
     }));
     showErrors = false;
     renderList();

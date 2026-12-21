@@ -63,21 +63,13 @@ export class ParticleField {
     perSecond: number;
     debt: number;
   }>();
-  private readonly observer: ResizeObserver;
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     const context = canvas.getContext('2d');
     if (!context) throw new Error('canvas is not available');
     this.context = context;
-    this.observer = new ResizeObserver(() => this.resize());
-    this.observer.observe(canvas);
+    new ResizeObserver(() => this.resize()).observe(canvas);
     this.resize();
-  }
-
-  destroy(): void {
-    cancelAnimationFrame(this.frame);
-    this.observer.disconnect();
-    this.particles.length = 0;
   }
 
   private resize(): void {

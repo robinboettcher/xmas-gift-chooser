@@ -34,9 +34,9 @@ export const de = {
   },
 
   game: {
-    doorLabel: (door: number | string): string => `Türchen ${door}`,
+    doorLabel: (door: number): string => `Türchen ${door}`,
     doorOpened: (door: number, name: string): string => `Türchen ${door}, geöffnet: ${name}`,
-    opening: (door: number | string): string => `Türchen ${door} geht auf …`,
+    opening: (door: number): string => `Türchen ${door} geht auf …`,
     allUnwrapped: 'Alle Geschenke sind ausgepackt',
     firstDoor: 'Wer öffnet das erste Türchen?',
     chooses: (name: string): StatusLine => ({
@@ -123,6 +123,7 @@ export const de = {
   },
 
   pin: {
+    label: 'PIN',
     title: 'Bitte die PIN eingeben',
     text: 'Sie schützt die Auslosung, solange Gäste im WLAN sind.',
     empty: 'Bitte die PIN eintragen.',

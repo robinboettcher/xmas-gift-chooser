@@ -1,18 +1,20 @@
 /** PIN entry, shown when the server runs with ACCESS_PIN. */
 import { ApiError, login } from '../net/api';
+import { LIMITS } from '../shared/schema';
 import { h } from './dom';
-import { t, tx } from './i18n';
+import { attrs, t, tx } from './i18n';
 
 export function pinScreen(onDone: () => void): HTMLElement {
-  const input = h('input', {
-    class: 'field pin__input',
-    type: 'password',
-    inputmode: 'numeric',
-    autocomplete: 'off',
-    maxlength: '64',
-    'aria-label': 'PIN',
-    placeholder: 'PIN',
-  });
+  const input = attrs(
+    h('input', {
+      class: 'field pin__input',
+      type: 'password',
+      inputmode: 'numeric',
+      autocomplete: 'off',
+      maxlength: String(LIMITS.maxPinLength),
+    }),
+    { 'aria-label': (m) => m.pin.label, placeholder: (m) => m.pin.label },
+  );
   const error = h('p', { class: 'field-error', role: 'alert' });
   const submit = h(
     'button',

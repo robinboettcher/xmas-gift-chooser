@@ -112,7 +112,7 @@ export class Sound {
     this.play((voices, now) => voices.tick(now));
   }
 
-  /** A gift box of the sidebar dissolves. */
+  /** A gift box of the sidebar dissolves, or somebody else takes over a door. */
   pop(): void {
     this.play((voices, now) => voices.pop(now));
   }

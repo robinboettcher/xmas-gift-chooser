@@ -1,10 +1,10 @@
 /** Photo uploads: check the content, re-encode, store, delete. */
 import { randomUUID } from 'node:crypto';
-import { createReadStream } from 'node:fs';
-import { mkdir, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { LIMITS, PHOTO_FILE_PATTERN } from '../src/shared/schema.js';
+import { writeFileAtomic } from './files.js';
 import { HttpError } from './http.js';
 
 /** Upper bound for the decoded size of an upload (width x height). */
@@ -59,7 +59,7 @@ export async function reencode(data: Buffer): Promise<Buffer> {
 }
 
 export class PhotoStore {
-  readonly dir: string;
+  private readonly dir: string;
 
   constructor(dataDir: string) {
     this.dir = join(dataDir, 'photos');
@@ -73,9 +73,7 @@ export class PhotoStore {
   async save(jpeg: Buffer): Promise<string> {
     await this.init();
     const file = `${randomUUID()}.jpg`;
-    const temporary = join(this.dir, `${file}.tmp`);
-    await writeFile(temporary, jpeg);
-    await rename(temporary, join(this.dir, file));
+    await writeFileAtomic(join(this.dir, file), jpeg);
     return file;
   }
 
@@ -84,13 +82,13 @@ export class PhotoStore {
     return PHOTO_FILE_PATTERN.test(file) ? join(this.dir, file) : null;
   }
 
-  async open(file: string): Promise<{ size: number; stream: () => NodeJS.ReadableStream } | null> {
+  /** Where a stored photo lies and how large it is, or null if there is none. */
+  async find(file: string): Promise<{ path: string; size: number } | null> {
     const path = this.pathOf(file);
     if (path === null) return null;
     try {
       const info = await stat(path);
-      if (!info.isFile()) return null;
-      return { size: info.size, stream: () => createReadStream(path) };
+      return info.isFile() ? { path, size: info.size } : null;
     } catch {
       return null;
     }

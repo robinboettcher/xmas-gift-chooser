@@ -8,14 +8,14 @@
  */
 import gsap from 'gsap';
 import type { Door, Player } from '../../../../core/types';
-import { avatar } from '../../../avatar';
+import { avatar, colorIndexOf, photoOf } from '../../../avatar';
 import { h } from '../../../dom';
 import { attrs, onLanguage, t } from '../../../i18n';
 import { bestGrid, doorTone } from '../../../layout';
 import type { Soundscape } from '../../fx/soundscape';
 import { BOUNCY, LIVELY, SMOOTH } from '../../fx/spring';
 import type { Variant } from '../../fx/variants';
-import { colorIndexOf, type GameMode, type ModeContext } from '../../mode';
+import type { ModeContext } from '../../mode';
 import type { Box, RevealContent } from '../../reveal';
 
 export interface DoorShow {
@@ -39,9 +39,21 @@ const IDENTITY: Camera = { x: 0, y: 0, scale: 1 };
 /** how dark the other doors get while one opens */
 const DIMMED = 0.78;
 
-export class DoorsMode implements GameMode {
-  private ctx!: ModeContext;
-  private area!: HTMLElement;
+/**
+ * Resolves when a timeline has run to its end, after `onComplete`. A timeline
+ * that is killed resolves too: the caller checks whether its show still applies.
+ */
+function finished(timeline: gsap.core.Timeline, onComplete: () => void): Promise<void> {
+  return new Promise<void>((resolve) => {
+    timeline.eventCallback('onComplete', () => {
+      onComplete();
+      resolve();
+    });
+    timeline.eventCallback('onInterrupt', () => resolve());
+  });
+}
+
+export class DoorsMode {
   private readonly camera = h('div', { class: 'camera' });
   private readonly grid = attrs(h('div', { class: 'calendar', role: 'group' }), {
     'aria-label': (m) => m.common.calendar,
@@ -54,39 +66,27 @@ export class DoorsMode implements GameMode {
   private cam: Camera = { ...IDENTITY };
   private timeline: gsap.core.Timeline | null = null;
   private wave: gsap.core.Timeline | null = null;
-  private observer: ResizeObserver | null = null;
   private selected: number | null = null;
   /** door whose photo is currently shown in the reveal instead of the niche */
   private away: number | null = null;
   private idleTimer = 0;
   columns = 1;
 
-  /* ---------- lifecycle ---------- */
-
-  mount(el: HTMLElement, ctx: ModeContext): void {
-    this.ctx = ctx;
-    this.area = el;
+  /** Builds the calendar inside `area`. It lives as long as the page. */
+  constructor(
+    private readonly area: HTMLElement,
+    private readonly ctx: ModeContext,
+  ) {
     this.camera.append(this.grid, this.dim);
-    el.append(this.camera, this.rays, this.flash);
+    area.append(this.camera, this.rays, this.flash);
     this.grid.addEventListener('click', (event) => {
-      const door = (event.target as HTMLElement).closest<HTMLElement>('.door');
+      const door =
+        event.target instanceof Element ? event.target.closest<HTMLElement>('.door') : null;
       if (door && !door.classList.contains('is-open')) ctx.onPick(Number(door.dataset.number));
     });
-    this.observer = new ResizeObserver(() => this.layout());
-    this.observer.observe(el);
+    new ResizeObserver(() => this.layout()).observe(area);
     onLanguage(this.grid, () => this.relabel());
-    this.render();
     this.scheduleIdleGlint();
-  }
-
-  unmount(): void {
-    this.cancel();
-    this.stopWave();
-    window.clearTimeout(this.idleTimer);
-    this.observer?.disconnect();
-    this.camera.remove();
-    this.rays.remove();
-    this.flash.remove();
   }
 
   /* ---------- rendering ---------- */
@@ -98,6 +98,7 @@ export class DoorsMode implements GameMode {
    */
   render(): void {
     const game = this.ctx.game();
+    if (!game) return;
     const players = this.ctx.players();
     const before = [...this.doors.keys()].join();
     const sameOrder = before === game.doors.map((door) => door.number).join();
@@ -137,16 +138,9 @@ export class DoorsMode implements GameMode {
   /** The language changed: only the labels are rewritten, running animations stay untouched. */
   private relabel(): void {
     const players = this.ctx.players();
-    for (const door of this.ctx.game().doors) {
+    for (const door of this.ctx.game()?.doors ?? []) {
       this.doors.get(door.number)?.setAttribute('aria-label', this.label(door, players));
     }
-  }
-
-  /** The photo a door shows: the one drawn for it, or the main photo if that was deleted. */
-  private photoOf(door: Door, player: Player | undefined): string | undefined {
-    return door.photo !== undefined && player?.photos.includes(door.photo)
-      ? door.photo
-      : player?.photos[0];
   }
 
   /** Everything a door element depends on. */
@@ -157,7 +151,7 @@ export class DoorsMode implements GameMode {
       'open',
       door.openedBy,
       colorIndexOf(players, door.openedBy),
-      this.photoOf(door, player) ?? '',
+      photoOf(door, player) ?? '',
       player?.name ?? '',
     ].join('|');
   }
@@ -182,12 +176,7 @@ export class DoorsMode implements GameMode {
       el.classList.add('is-open');
       const name = player?.name ?? '';
       slot.append(
-        avatar(
-          name,
-          colorIndexOf(players, door.openedBy),
-          this.photoOf(door, player),
-          'avatar--door',
-        ),
+        avatar(name, colorIndexOf(players, door.openedBy), photoOf(door, player), 'avatar--door'),
       );
       niche.append(h('div', { class: 'door__name' }, name));
     } else {
@@ -205,7 +194,7 @@ export class DoorsMode implements GameMode {
   }
 
   /** Picks the number of columns that makes the doors as large as possible. */
-  layout(): void {
+  private layout(): void {
     const count = this.doors.size;
     if (count === 0) return;
     const style = getComputedStyle(this.grid);
@@ -288,29 +277,32 @@ export class DoorsMode implements GameMode {
   }
 
   /** Screen position of the photo in the niche of a door, with the camera at rest. */
-  homeBox(number: number): Box | null {
+  private homeBox(number: number): Box | null {
     const slot = this.doors.get(number)?.querySelector('.door__slot');
     return slot ? this.onScreen(this.local(slot), IDENTITY) : null;
   }
 
   /* ---------- the show ---------- */
 
-  play(_winner: Player, _photo: string | undefined, input: unknown): Promise<void> {
-    const show = input as DoorShow;
-    const door = this.doors.get(show.door);
-    if (!door) return Promise.resolve();
+  /**
+   * The winner is known before the animation starts. This only puts on the
+   * show and resolves once the large reveal stands still.
+   */
+  play(show: DoorShow): Promise<void> {
     this.cancel();
     this.setSelected(null);
 
-    if (this.ctx.reducedMotion()) return this.playReduced(show);
-
     const { particles, sound, reveal, chrome } = this.ctx;
-    const leaf = door.querySelector<HTMLElement>('.door__leaf');
-    const gap = door.querySelector<HTMLElement>('.door__gap');
-    const light = door.querySelector<HTMLElement>('.door__light');
-    const slot = door.querySelector<HTMLElement>('.door__slot');
-    const niche = door.querySelector<HTMLElement>('.door__niche');
-    if (!leaf || !gap || !light || !slot || !niche) return Promise.resolve();
+    const door = this.doors.get(show.door);
+    const leaf = door?.querySelector<HTMLElement>('.door__leaf');
+    const gap = door?.querySelector<HTMLElement>('.door__gap');
+    const light = door?.querySelector<HTMLElement>('.door__light');
+    const slot = door?.querySelector<HTMLElement>('.door__slot');
+    const niche = door?.querySelector<HTMLElement>('.door__niche');
+    // without a closed door to open, the reveal still has to appear
+    if (this.ctx.reducedMotion() || !door || !leaf || !gap || !light || !slot || !niche) {
+      return this.playReduced(show);
+    }
 
     // The niche already holds everything, hidden behind the closed leaf: the
     // name, the sharp photo and above it a dark, blurred copy as silhouette.
@@ -321,9 +313,10 @@ export class DoorsMode implements GameMode {
     slot.replaceChildren(sharp, shade);
     niche.append(nameEl);
     gsap.set(nameEl, { opacity: 0 });
-    // from now on the element is what render() would build for the open door
-    const opened = this.ctx.game().doors.find((d) => d.number === show.door);
-    if (opened) door.dataset.signature = this.signature(opened, this.ctx.players());
+    // Half open, the element fits neither a closed nor an open door: if the
+    // show is cut short, render() builds it again whatever the state is then.
+    door.dataset.signature = 'showing';
+    const opened = this.ctx.game()?.doors.find((d) => d.number === show.door);
 
     const closeUp = this.closeUp(door);
     const center = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
@@ -454,7 +447,11 @@ export class DoorsMode implements GameMode {
         this.setAway(show.door);
         door.classList.add('is-open');
         door.setAttribute('aria-disabled', 'true');
-        if (opened) door.setAttribute('aria-label', this.label(opened, this.ctx.players()));
+        if (opened) {
+          door.setAttribute('aria-label', this.label(opened, this.ctx.players()));
+          // from now on the element is what render() would build for the open door
+          door.dataset.signature = this.signature(opened, this.ctx.players());
+        }
       }, 'lift')
       .add(
         reveal.enter(show.reveal, slotOnScreen, (hero) => {
@@ -473,14 +470,7 @@ export class DoorsMode implements GameMode {
       )
       .to(this.rays, { opacity: 0, duration: 0.8, ease: 'power1.in' }, 'lift+=0.2');
 
-    return new Promise<void>((resolve) => {
-      timeline.eventCallback('onComplete', () => {
-        this.timeline = null;
-        resolve();
-      });
-      // a cancelled show resolves too, the caller checks whether it still applies
-      timeline.eventCallback('onInterrupt', () => resolve());
-    });
+    return finished(timeline, () => (this.timeline = null));
   }
 
   private playReduced(show: DoorShow): Promise<void> {
@@ -490,13 +480,7 @@ export class DoorsMode implements GameMode {
     sound.jingle(show.sounds.jingle, show.sounds.instrument);
     const timeline = reveal.fadeIn(show.reveal);
     this.timeline = timeline;
-    return new Promise<void>((resolve) => {
-      timeline.eventCallback('onComplete', () => {
-        this.timeline = null;
-        resolve();
-      });
-      timeline.eventCallback('onInterrupt', () => resolve());
-    });
+    return finished(timeline, () => (this.timeline = null));
   }
 
   /**
@@ -520,14 +504,9 @@ export class DoorsMode implements GameMode {
     if (this.ctx.reducedMotion() || !door) {
       const timeline = reveal.fadeOut();
       this.timeline = timeline;
-      return new Promise<void>((resolve) => {
-        const done = (): void => {
-          finish();
-          onLanding();
-          resolve();
-        };
-        timeline.eventCallback('onComplete', done);
-        timeline.eventCallback('onInterrupt', () => resolve());
+      return finished(timeline, () => {
+        finish();
+        onLanding();
       });
     }
 
@@ -552,13 +531,7 @@ export class DoorsMode implements GameMode {
       }, SMOOTH.duration + 0.1)
       .to(name ?? [], { opacity: 1, duration: 0.35, ease: 'power1.out' }, '>');
 
-    return new Promise<void>((resolve) => {
-      timeline.eventCallback('onComplete', () => {
-        finish();
-        resolve();
-      });
-      timeline.eventCallback('onInterrupt', () => resolve());
-    });
+    return finished(timeline, finish);
   }
 
   /** Stops a running show and puts the stage back to the plain calendar. */
@@ -612,13 +585,7 @@ export class DoorsMode implements GameMode {
       }
     });
     timeline.add(() => this.glint(doors), '>-0.2');
-    return new Promise<void>((resolve) => {
-      timeline.eventCallback('onComplete', () => {
-        this.timeline = null;
-        resolve();
-      });
-      timeline.eventCallback('onInterrupt', () => resolve());
-    });
+    return finished(timeline, () => (this.timeline = null));
   }
 
   /** A band of light runs across the given doors, diagonally staggered. */
@@ -684,10 +651,5 @@ export class DoorsMode implements GameMode {
     this.wave = null;
     const photos = this.grid.querySelectorAll('.door__slot');
     gsap.set(photos, { clearProps: 'transform' });
-  }
-
-  /** True while a show or the intro is running. */
-  get busy(): boolean {
-    return this.timeline !== null;
   }
 }

@@ -29,8 +29,12 @@ app.server.listen(port, () => {
   console.log(`xmas-gift-chooser is listening on port ${port} (${pin})`);
 });
 
+/** How long open connections get to finish when the app is stopped. */
+const SHUTDOWN_MS = 5000;
+
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {
+    setTimeout(() => process.exit(1), SHUTDOWN_MS).unref();
     void app.close().then(() => process.exit(0));
   });
 }

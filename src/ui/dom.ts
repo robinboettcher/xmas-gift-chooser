@@ -7,7 +7,6 @@ type Child = Node | string | number | null | undefined | false;
 
 type Props = {
   class?: string;
-  text?: string;
   dataset?: Record<string, string | number | undefined>;
   [key: string]: unknown;
 };
@@ -28,7 +27,6 @@ export function h<K extends keyof HTMLElementTagNameMap>(
   for (const [key, value] of Object.entries(props)) {
     if (value === undefined || value === null || value === false) continue;
     if (key === 'class') el.className = String(value);
-    else if (key === 'text') el.textContent = String(value);
     else if (key === 'dataset') {
       for (const [name, data] of Object.entries(value as Record<string, unknown>)) {
         if (data !== undefined) el.dataset[name] = String(data);
@@ -52,10 +50,10 @@ export function replace(el: Element, ...children: Child[]): void {
   el.replaceChildren(fragment);
 }
 
-const SVG_NS = 'http://www.w3.org/2000/svg';
+export const SVG_NS = 'http://www.w3.org/2000/svg';
 
 /** Builds a 24 x 24 line icon from path data. */
-export function svgIcon(paths: readonly string[], className = 'icon'): SVGSVGElement {
+export function svgIcon(paths: readonly string[]): SVGSVGElement {
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('fill', 'none');
@@ -64,7 +62,7 @@ export function svgIcon(paths: readonly string[], className = 'icon'): SVGSVGEle
   svg.setAttribute('stroke-linecap', 'round');
   svg.setAttribute('stroke-linejoin', 'round');
   svg.setAttribute('aria-hidden', 'true');
-  svg.setAttribute('class', className);
+  svg.setAttribute('class', 'icon');
   for (const d of paths) {
     const path = document.createElementNS(SVG_NS, 'path');
     path.setAttribute('d', d);

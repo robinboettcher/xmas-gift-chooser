@@ -40,7 +40,7 @@ export class Pause {
     this.el = h('div', { class: 'pause', hidden: true }, this.scrim, this.content);
   }
 
-  get isOpen(): boolean {
+  private get isOpen(): boolean {
     return !this.el.hidden;
   }
 

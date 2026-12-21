@@ -1,7 +1,6 @@
 /** QR code as inline SVG, generated locally. */
 import { encode } from 'uqr';
-
-const SVG_NS = 'http://www.w3.org/2000/svg';
+import { SVG_NS } from './dom';
 
 export function qrCode(text: string, label: string): SVGSVGElement {
   const { data, size } = encode(text, { ecc: 'M', border: 2 });

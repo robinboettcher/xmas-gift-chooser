@@ -8,14 +8,14 @@ import sharp from 'sharp';
 import { WebSocket } from 'ws';
 import { createApp, type App, type AppOptions } from '../app.js';
 
-export interface Reply {
+interface Reply {
   status: number;
   headers: IncomingHttpHeaders;
   body: Buffer;
   json: () => unknown;
 }
 
-export interface RequestOptions {
+interface RequestOptions {
   headers?: Record<string, string>;
   body?: Buffer | string | object;
   /** set to null to send no Origin header */
@@ -128,17 +128,6 @@ export async function sampleImage(
   if (format === 'png') return image.png().toBuffer();
   if (format === 'webp') return image.webp().toBuffer();
   return image.jpeg().toBuffer();
-}
-
-/** Resolves with the next message of a socket, parsed. */
-export function nextMessage(socket: WebSocket, timeoutMs = 2000): Promise<unknown> {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('no message received')), timeoutMs);
-    socket.once('message', (data) => {
-      clearTimeout(timer);
-      resolve(JSON.parse(String(data)));
-    });
-  });
 }
 
 export function opened(socket: WebSocket): Promise<void> {

@@ -1,8 +1,10 @@
-import { readFile, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Config, ConfigResponse } from '../src/shared/schema.js';
+import { createApp } from './app.js';
 import { CONTENT_SECURITY_POLICY } from './security.js';
 import { people, sampleImage, startServer, type Harness } from './testing/harness.js';
 
@@ -212,6 +214,17 @@ describe('configuration', () => {
     expect(await readFile(join(server.dataDir, kept[0]!), 'utf8')).toContain('"na');
   });
 
+  it('does not start over a file it cannot read, so the setup never replaces it', async () => {
+    const dataDir = await mkdtemp(join(tmpdir(), 'xgc-test-'));
+    try {
+      // a folder in place of the file: there, but not readable as one
+      await mkdir(join(dataDir, 'config.json'));
+      await expect(createApp({ dataDir, staticDir: server.staticDir })).rejects.toThrow();
+    } finally {
+      await rm(dataDir, { recursive: true, force: true });
+    }
+  });
+
   it('writes atomically and leaves no temporary files behind', async () => {
     await saveConfig(people(2));
     await saveConfig(people(3));
@@ -354,7 +367,7 @@ describe('photos', () => {
     expect(await storedPhotos()).toEqual([]);
   });
 
-  it('never serves or deletes anything outside of the photo folder', async () => {
+  it('never serves anything outside of the photo folder', async () => {
     const paths = [
       '/photos/..%2F..%2Fetc%2Fpasswd',
       '/photos/..%2Fconfig.json',
@@ -367,8 +380,6 @@ describe('photos', () => {
       const reply = await server.request('GET', path);
       expect([400, 404], path).toContain(reply.status);
       expect(reply.body.toString()).not.toContain('Person');
-      const removal = await server.request('DELETE', path.replace('/photos/', '/api/photos/'));
-      expect([400, 404, 405], path).toContain(removal.status);
     }
     expect((await server.request('GET', '/photos/../../etc/passwd')).status).toBe(400);
     expect(
@@ -401,17 +412,6 @@ describe('photos', () => {
     } finally {
       await limited.stop();
     }
-  });
-
-  it('deletes a single photo', async () => {
-    const image = await sampleImage('jpeg');
-    const a = ((await upload(playerId, image)).json() as { file: string }).file;
-    const b = ((await upload(playerId, image)).json() as { file: string }).file;
-    expect((await server.request('DELETE', `/api/photos/${a}`)).status).toBe(204);
-    expect((await currentConfig())?.players[0]?.photos).toEqual([b]);
-    expect(await storedPhotos()).toEqual([b]);
-    expect((await server.request('GET', `/photos/${a}`)).status).toBe(404);
-    expect((await server.request('DELETE', `/api/photos/${a}`)).status).toBe(404);
   });
 
   it('lets a save reorder and drop photos, and deletes the dropped files', async () => {
@@ -545,6 +545,13 @@ describe('static files', () => {
       expect(reply.body.toString()).not.toContain('outside');
     }
     expect((await server.request('GET', '//secret.txt')).status).toBe(400);
+  });
+
+  it('keeps running when a file disappears after the start', async () => {
+    await rm(join(server.staticDir, 'assets', 'app-abc123.js'));
+    // the size was promised already, so the connection is cut instead of an error page
+    await expect(server.request('GET', '/assets/app-abc123.js')).rejects.toThrow();
+    expect((await server.request('GET', '/healthz')).status).toBe(200);
   });
 
   it('answers the health check', async () => {

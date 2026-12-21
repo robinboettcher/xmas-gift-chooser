@@ -36,7 +36,7 @@ export class Relay {
   private readonly clients = new Set<Client>();
   private readonly heartbeat: NodeJS.Timeout;
 
-  constructor(private readonly maxConnections: number = LIMITS.maxConnections) {
+  constructor(private readonly maxConnections: number) {
     this.heartbeat = setInterval(() => this.checkConnections(), HEARTBEAT_MS);
     this.heartbeat.unref();
   }

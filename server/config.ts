@@ -1,6 +1,6 @@
 /** Reads and writes data/config.json and data/settings.json. */
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   ConfigSchema,
@@ -10,23 +10,17 @@ import {
   type ConfigInput,
   type Language,
 } from '../src/shared/schema.js';
+import { SerialQueue, writeFileAtomic } from './files.js';
 import { HttpError } from './http.js';
 
-/** Writes to a temporary file first and renames it, so the file is never half written. */
-async function writeAtomic(file: string, content: unknown): Promise<void> {
-  const temporary = `${file}.${randomUUID()}.tmp`;
-  await writeFile(temporary, JSON.stringify(content, null, 2) + '\n', 'utf8');
-  try {
-    await rename(temporary, file);
-  } catch (error) {
-    await rm(temporary, { force: true });
-    throw error;
-  }
+async function writeJson(dataDir: string, file: string, content: unknown): Promise<void> {
+  await mkdir(dataDir, { recursive: true });
+  await writeFileAtomic(file, JSON.stringify(content, null, 2) + '\n');
 }
 
 export class ConfigStore {
   private current: Config | null = null;
-  private queue: Promise<unknown> = Promise.resolve();
+  private readonly queue = new SerialQueue();
   private readonly file: string;
 
   constructor(private readonly dataDir: string) {
@@ -36,13 +30,16 @@ export class ConfigStore {
   /**
    * Loads the configuration. A broken file is kept under another name and
    * the app starts with the first-run setup instead of overwriting it.
+   * A file that is there but cannot be read stops the start: the setup
+   * would otherwise save over it.
    */
   async load(): Promise<void> {
     await mkdir(this.dataDir, { recursive: true });
     let text: string;
     try {
       text = await readFile(this.file, 'utf8');
-    } catch {
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
       this.current = null;
       return;
     }
@@ -69,23 +66,16 @@ export class ConfigStore {
 
   /**
    * Runs one change after the other. The function gets the current
-   * configuration and returns the new one (null deletes it).
+   * configuration and returns the new one (null deletes it). If it throws,
+   * nothing changes.
    */
-  update<T>(change: (current: Config | null) => Promise<{ config: Config | null; result: T }>) {
-    const run = this.queue.then(async () => {
-      const { config, result } = await change(this.current);
+  update(change: (current: Config | null) => Config | null): Promise<void> {
+    return this.queue.run(async () => {
+      const config = change(this.current);
       if (config === null) await rm(this.file, { force: true });
-      else await this.write(config);
+      else await writeJson(this.dataDir, this.file, config);
       this.current = config;
-      return result;
     });
-    this.queue = run.catch(() => undefined);
-    return run;
-  }
-
-  private async write(config: Config): Promise<void> {
-    await mkdir(this.dataDir, { recursive: true });
-    await writeAtomic(this.file, config);
   }
 }
 
@@ -96,7 +86,7 @@ export class ConfigStore {
  */
 export class SettingsStore {
   private current: Language | null = null;
-  private queue: Promise<unknown> = Promise.resolve();
+  private readonly queue = new SerialQueue();
   private readonly file: string;
 
   constructor(private readonly dataDir: string) {
@@ -118,13 +108,10 @@ export class SettingsStore {
   }
 
   setLanguage(language: Language): Promise<void> {
-    const run = this.queue.then(async () => {
-      await mkdir(this.dataDir, { recursive: true });
-      await writeAtomic(this.file, { language });
+    return this.queue.run(async () => {
+      await writeJson(this.dataDir, this.file, { language });
       this.current = language;
     });
-    this.queue = run.catch(() => undefined);
-    return run;
   }
 }
 

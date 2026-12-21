@@ -1,8 +1,8 @@
 /** Serves the built app. The file list is read once at start. */
-import { createReadStream } from 'node:fs';
 import { readdir, stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname, join } from 'node:path';
+import { sendFile } from './http.js';
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -67,13 +67,11 @@ export class StaticFiles {
   serve(req: IncomingMessage, res: ServerResponse, pathname: string): boolean {
     const entry = this.files.get(pathname);
     if (!entry) return false;
-    res.writeHead(200, {
+    sendFile(req, res, entry.path, {
       'Content-Type': entry.type,
       'Content-Length': entry.size,
       'Cache-Control': entry.immutable ? 'public, max-age=31536000, immutable' : 'no-cache',
     });
-    if (req.method === 'HEAD') res.end();
-    else createReadStream(entry.path).pipe(res);
     return true;
   }
 }

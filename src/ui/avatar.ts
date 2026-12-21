@@ -1,10 +1,26 @@
 /** Photo of a person, or a coloured circle with initials if there is none. */
+import type { Door, Player } from '../core/types';
 import { photoUrl } from '../net/api';
 import { h } from './dom';
 import { initials } from './text';
 
-/** Number of fixed colours for people without a photo, see avatar.css. */
-export const AVATAR_COLORS = 10;
+/** Number of fixed colours for people without a photo, see components.css. */
+const AVATAR_COLORS = 10;
+
+/** People get their colour by their place in the list; unknown people the first one. */
+export function colorIndexOf(players: readonly Player[], id: string | undefined): number {
+  return Math.max(
+    0,
+    players.findIndex((p) => p.id === id),
+  );
+}
+
+/** The photo an open door shows: the one drawn for it, or the main photo if that was deleted. */
+export function photoOf(door: Door | undefined, player: Player | undefined): string | undefined {
+  return door?.photo !== undefined && player?.photos.includes(door.photo)
+    ? door.photo
+    : player?.photos[0];
+}
 
 export function avatar(
   name: string,

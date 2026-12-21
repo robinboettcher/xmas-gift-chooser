@@ -43,7 +43,7 @@ function knownHost(publicHost: string | null): string | null {
   return null;
 }
 
-export function remoteUrl(host: string): string {
+function remoteUrl(host: string): string {
   const port = location.port === '' ? '' : `:${location.port}`;
   return `${location.protocol}//${host}${port}/remote`;
 }
@@ -73,7 +73,6 @@ export function remoteCard(
   let shownUrl: string | null = null;
   let helpOpen = false;
   let helpTimer = 0;
-  let mounted = false;
 
   /**
    * Below the QR code: whether a device followed it, and what to check if
@@ -132,16 +131,16 @@ export function remoteCard(
   }
 
   const onRemotes = (): void => {
-    mounted ||= card.isConnected;
     // a card that left the page stops listening
-    if (mounted && !card.isConnected) {
+    if (!card.isConnected) {
       watchers.delete(onRemotes);
       window.clearTimeout(helpTimer);
       return;
     }
     renderFooter();
   };
-  watchers.add(onRemotes);
+  // the small card has no footer, so it has nothing to keep up to date
+  if (!compact) watchers.add(onRemotes);
 
   function render(): void {
     const words = t().remoteCard;

@@ -101,6 +101,7 @@ export const en: Messages = {
   },
 
   pin: {
+    label: 'PIN',
     title: 'Please enter the PIN',
     text: 'It protects the draw while guests are on the Wi-Fi.',
     empty: 'Please enter the PIN.',
