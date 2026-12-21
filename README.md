@@ -25,6 +25,8 @@ The app speaks English and German. The screenshots show the built-in sample data
 - Setup inside the app, on the laptop or on the phone. No files to edit.
 - German and English. The switch sits at the top of the setup page and in the menu of the remote.
 - Undo at any time, and nothing is lost when the page is reloaded.
+- A gift that turns up late gets its own door. People and gift counts can change during the evening, and the open doors stay open.
+- For more suspense, the list that shows how many gifts everybody has left can be hidden.
 - Readable from the sofa: large type, strong contrast, safe margins for TVs. Tested with up to 60 doors.
 - Respects "reduce motion": the show turns into a plain crossfade.
 - Runs locally in one hardened Docker container. Names and photos never leave your home network.
@@ -49,6 +51,7 @@ ghcr.io/robinboettcher/xmas-gift-chooser:latest
 - **Public.** The image lives in the GitHub Container Registry. No account and no `docker login` are needed.
 - **For most machines.** The CI of this repository builds it from `main` for Intel/AMD machines (`amd64`) and for ARM machines such as Macs with Apple silicon or a Raspberry Pi (`arm64`), after all tests and scans have passed. Docker picks the right one by itself.
 - **Downloaded once.** The first start fetches about 90 MB. After that the app starts without internet.
+- **Versions.** `latest` follows `main`. Every release also gets a fixed tag, for example `1.0.0`. Write it instead of `latest` to stay on a version you have tried.
 
 Two things have to be there before the first start:
 
@@ -174,9 +177,11 @@ The names of buttons are given in English, with the German ones in brackets.
 3. Press **Next** (**Weiter**). The person who was just drawn picks the next door.
 4. After the last door the calendar says "Merry Christmas!" ("Frohe Weihnachten!"). **New calendar** (**Neuer Kalender**) starts over with new doors.
 
-The menu (`···`) on the remote offers a random door, undo, the list of people, a new calendar and the other language. Undo takes back the last door, as often as you like, also while a door is opening.
+The menu (`···`) on the remote offers a random door, undo, the list of people, a new calendar, hiding the list of gifts and the other language. Undo takes back the last door, as often as you like, also while a door is opening.
 
-People, gift counts and photos can be changed during the evening. Changing photos or names keeps the calendar; adding or removing people or gifts starts a new one, after a confirmation.
+People, gift counts and photos can be changed during the evening, and the open doors stay open. A gift that turns up late gets a new door at the end of the calendar; a gift that was counted twice takes a closed door away. Only removing somebody who already unwrapped a gift, or giving them fewer gifts than they unwrapped, starts a new calendar, after a confirmation.
+
+For more suspense, hide the list of gifts: with the eye symbol on the TV, the key `L` or the menu of the remote. The TV then shows neither the list at the side nor how many gifts are left for the person who was just drawn.
 
 ### Without a phone
 
@@ -192,12 +197,13 @@ If the Wi-Fi gives up, the laptop is enough:
 | `Z` or `R`           | open a random door              |
 | `U`                  | undo                            |
 | `F`                  | full screen on and off          |
+| `L`                  | show or hide the list of gifts  |
 
 ## Tips for the evening
 
 - Phone or tablet: switch off the automatic screen lock for the evening. Browsers only keep the screen awake on secure connections, which a home network address is not. If the device does lock, the remote shows the current state again as soon as it wakes up.
 - Add the remote page to the home screen (share menu → "Add to Home Screen"). It then opens without the address bar.
-- Laptop: switch off sleep and the screen saver and plug in the charger.
+- Laptop: the TV page keeps the screen on while it is open with `localhost` in a current browser. Plug in the charger and leave the lid open.
 - Sound: browsers stay silent until the page was clicked or a key was pressed once. Click anywhere on the TV page after opening it. A gold dot on the speaker symbol means the page still waits for that click.
 - Set the TV to a picture mode without overscan ("Just Scan", "1:1" or "PC") if the edges look cut off.
 - Do a test round a day before, with the sample data if you like.
@@ -206,6 +212,7 @@ If the Wi-Fi gives up, the laptop is enough:
 
 **The phone cannot open the page.**
 
+- The phone symbol on the TV page shows whether a device is connected, and lists what to check if none is.
 - Phone and laptop must be in the same network. Guest Wi-Fi often isolates devices from each other; use the normal Wi-Fi.
 - Windows asks on the first start whether Docker may accept connections. Allow it for private networks. If you missed the question: Windows Security → Firewall & network protection → Allow an app through firewall → Docker Desktop, "Private" ticked. The network itself must be set to "Private" as well: Settings → Network & internet → Wi-Fi → properties of your network → **Private network**. Windows often files a new Wi-Fi as "Public" and then blocks all visitors.
 - Podman on Windows hands the app only to `localhost`, so the page opens on the laptop but not on the phone. Two commands fix that: [Podman on Windows](docs/podman-on-windows.md).
