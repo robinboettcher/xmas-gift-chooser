@@ -183,7 +183,7 @@ The menu (`···`) on the remote offers a random door, undo, the list of people
 
 People, gift counts and photos can be changed during the evening, and the open doors stay open. A gift that turns up late gets a new door at the end of the calendar; a gift that was counted twice takes a closed door away. Only removing somebody who already unwrapped a gift, or giving them fewer gifts than they unwrapped, starts a new calendar, after a confirmation.
 
-For more suspense, hide the list of gifts: with the eye symbol on the TV, the key `L` or the menu of the remote. The TV then shows neither the list at the side nor how many gifts are left for the person who was just drawn.
+For more suspense, hide the list of gifts: with the button in the top corner of the list on the TV, the key `L` or the menu of the remote. The TV then shows neither the list at the side nor how many gifts are left for the person who was just drawn. A button in the bar at the top of the TV brings the list back.
 
 ### Without a phone
 

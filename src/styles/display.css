@@ -73,6 +73,17 @@
   height: 1.75rem;
 }
 
+/* the button on the list of gifts */
+.tool--small {
+  width: 3rem;
+  height: 3rem;
+}
+
+.tool--small .icon {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
 /* sound is on but the browser still waits for a first click */
 .tool--waiting {
   position: relative;
@@ -386,6 +397,22 @@
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.09),
     0 1rem 3rem rgb(0 0 0 / 0.28);
+}
+
+.sidebar__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: -0.25rem;
+  padding-left: 0.75rem;
+}
+
+.sidebar__title {
+  color: var(--muted);
+  font-size: 1.75rem;
+  font-weight: 500;
+  line-height: 1.2;
 }
 
 .sidebar__people {
