@@ -16,6 +16,14 @@ updates:
       development-dependencies:
         dependency-type: development
         update-types: [minor, patch]
+    ignore:
+      # the types have to match the Node version of the base image
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+      # TypeScript 7 does not install next to typescript-eslint 8.
+      # Take this rule out once typescript-eslint supports it.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
 
   - package-ecosystem: github-actions
     directory: /
