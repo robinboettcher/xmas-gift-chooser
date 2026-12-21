@@ -1,3 +1,4 @@
+import { connect } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Snapshot } from '../src/shared/schema.js';
 import {
@@ -65,6 +66,25 @@ describe('handshake', () => {
   it('rejects unknown roles and other paths', async () => {
     expect(await refused(server.connect('admin'))).toBe(400);
     expect(await refused(server.connect(''))).toBe(400);
+  });
+
+  it('hangs up after a refusal, also when the client keeps its side open', async () => {
+    const open = () =>
+      new Promise<number>((resolve) =>
+        server.app.server.getConnections((_, count) => resolve(count)),
+      );
+    const socket = connect({ port: server.port, host: '127.0.0.1', allowHalfOpen: true });
+    const answered = new Promise<void>((resolve) => socket.once('end', () => resolve()));
+    socket.on('data', () => undefined);
+    socket.write(
+      `GET /elsewhere HTTP/1.1\r\nHost: 127.0.0.1:${server.port}\r\n` +
+        'Connection: Upgrade\r\nUpgrade: websocket\r\n\r\n',
+    );
+    await answered;
+    // the client has not closed anything, and still the server holds no connection
+    for (let i = 0; i < 20 && (await open()) > 0; i++) await pause(25);
+    expect(await open()).toBe(0);
+    socket.destroy();
   });
 
   it('allows a limited number of connections', async () => {

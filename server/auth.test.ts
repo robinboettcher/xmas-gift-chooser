@@ -48,10 +48,6 @@ describe('with ACCESS_PIN set', () => {
         })
       ).status,
     ).toBe(401);
-    expect(
-      (await server.request('DELETE', '/api/photos/11111111-2222-4333-8444-555555555555.jpg'))
-        .status,
-    ).toBe(401);
     expect(await refused(server.connect('remote'))).toBe(401);
     expect(await refused(server.connect('display'))).toBe(401);
   });

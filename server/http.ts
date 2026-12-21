@@ -1,5 +1,7 @@
 /** Small helpers around node:http. No framework. */
-import type { IncomingMessage, ServerResponse } from 'node:http';
+import { createReadStream } from 'node:fs';
+import type { IncomingMessage, OutgoingHttpHeaders, ServerResponse } from 'node:http';
+import { pipeline } from 'node:stream';
 
 /** An error that is reported to the client with a status and a short code. */
 export class HttpError extends Error {
@@ -21,9 +23,28 @@ export function sendJson(res: ServerResponse, status: number, body: unknown): vo
   res.end(payload);
 }
 
-export function sendEmpty(res: ServerResponse, status = 204): void {
-  res.writeHead(status, { 'Cache-Control': 'no-store' });
+export function sendEmpty(res: ServerResponse): void {
+  res.writeHead(204, { 'Cache-Control': 'no-store' });
   res.end();
+}
+
+/**
+ * Answers with a file. The headers have to carry its type and size.
+ * If the file cannot be read to the end, the connection is cut, and if the
+ * client leaves early, the file is closed.
+ */
+export function sendFile(
+  req: IncomingMessage,
+  res: ServerResponse,
+  path: string,
+  headers: OutgoingHttpHeaders,
+): void {
+  res.writeHead(200, headers);
+  if (req.method === 'HEAD') {
+    res.end();
+    return;
+  }
+  pipeline(createReadStream(path), res, () => undefined);
 }
 
 /**

@@ -10,11 +10,13 @@ import {
   RoleSchema,
   SettingsSchema,
   parse,
+  type Config,
   type ConfigResponse,
+  type Player,
 } from '../src/shared/schema.js';
 import { Auth } from './auth.js';
 import { ConfigStore, SettingsStore, applyConfigInput } from './config.js';
-import { HttpError, readBody, readJson, sendEmpty, sendJson } from './http.js';
+import { HttpError, readBody, readJson, sendEmpty, sendFile, sendJson } from './http.js';
 import { PhotoStore, reencode } from './photos.js';
 import { Relay } from './relay.js';
 import {
@@ -65,6 +67,16 @@ function splitTarget(target: string | undefined): { pathname: string; query: URL
   };
 }
 
+/** The person a photo is meant for, as long as there is room for one more. */
+function playerWithRoom(config: Config | null, playerId: string): Player {
+  const player = config?.players.find((p) => p.id === playerId);
+  if (!player) throw new HttpError(404, 'unknown-player');
+  if (player.photos.length >= LIMITS.maxPhotosPerPlayer) {
+    throw new HttpError(409, 'too-many-photos');
+  }
+  return player;
+}
+
 export async function createApp(options: AppOptions): Promise<App> {
   const publicHost = normalizePublicHost(options.publicHost);
   if (options.publicHost?.trim() && publicHost === null) {
@@ -104,9 +116,11 @@ export async function createApp(options: AppOptions): Promise<App> {
   async function putConfig(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const input = parse(ConfigInputSchema, await readJson(req, LIMITS.jsonBodyBytes));
     if (!input) throw new HttpError(400, 'invalid-config');
-    const removed = await store.update(async (current) => {
+    let removed: string[] = [];
+    await store.update((current) => {
       const { config, removedPhotos } = applyConfigInput(current, input);
-      return { config, result: removedPhotos };
+      removed = removedPhotos;
+      return config;
     });
     await photos.remove(removed);
     relay.broadcast({ type: 'configChanged' });
@@ -115,7 +129,7 @@ export async function createApp(options: AppOptions): Promise<App> {
 
   /** "Reset everything": deletes the configuration and all photos. */
   async function deleteConfig(res: ServerResponse): Promise<void> {
-    await store.update(async () => ({ config: null, result: undefined }));
+    await store.update(() => null);
     await photos.clear();
     relay.broadcast({ type: 'configChanged' });
     sendEmpty(res);
@@ -136,24 +150,18 @@ export async function createApp(options: AppOptions): Promise<App> {
     playerId: string,
   ): Promise<void> {
     if (!uploads.take(clientAddress(req))) throw new HttpError(429, 'too-many-requests');
-    const player = store.get()?.players.find((p) => p.id === playerId);
-    if (!player) throw new HttpError(404, 'unknown-player');
-    if (player.photos.length >= LIMITS.maxPhotosPerPlayer) {
-      throw new HttpError(409, 'too-many-photos');
-    }
+    // checked before the upload is read, and again when it is stored:
+    // the list of people may change in between
+    playerWithRoom(store.get(), playerId);
     const jpeg = await reencode(await readBody(req, LIMITS.uploadBytes));
     const file = await photos.save(jpeg);
     try {
-      await store.update(async (current) => {
-        const target = current?.players.find((p) => p.id === playerId);
-        if (!current || !target) throw new HttpError(404, 'unknown-player');
-        if (target.photos.length >= LIMITS.maxPhotosPerPlayer) {
-          throw new HttpError(409, 'too-many-photos');
-        }
-        const players = current.players.map((p) =>
-          p.id === playerId ? { ...p, photos: [...p.photos, file] } : p,
+      await store.update((current) => {
+        const target = playerWithRoom(current, playerId);
+        const players = (current?.players ?? []).map((p) =>
+          p === target ? { ...p, photos: [...p.photos, file] } : p,
         );
-        return { config: { ...current, players }, result: undefined };
+        return { version: 1, players };
       });
     } catch (error) {
       await photos.remove([file]);
@@ -163,33 +171,15 @@ export async function createApp(options: AppOptions): Promise<App> {
     sendJson(res, 201, { file });
   }
 
-  async function deletePhoto(res: ServerResponse, file: string): Promise<void> {
-    await store.update(async (current) => {
-      if (!current || !current.players.some((p) => p.photos.includes(file))) {
-        throw new HttpError(404, 'not-found');
-      }
-      const players = current.players.map((p) => ({
-        ...p,
-        photos: p.photos.filter((photo) => photo !== file),
-      }));
-      return { config: { ...current, players }, result: undefined };
-    });
-    await photos.remove([file]);
-    relay.broadcast({ type: 'configChanged' });
-    sendEmpty(res);
-  }
-
   async function sendPhoto(req: IncomingMessage, res: ServerResponse, file: string): Promise<void> {
-    const photo = await photos.open(file);
+    const photo = await photos.find(file);
     if (!photo) throw new HttpError(404, 'not-found');
-    res.writeHead(200, {
+    sendFile(req, res, photo.path, {
       'Content-Type': 'image/jpeg',
       'Content-Length': photo.size,
       // names are random and never reused
       'Cache-Control': 'private, max-age=31536000, immutable',
     });
-    if (req.method === 'HEAD') res.end();
-    else photo.stream().pipe(res);
   }
 
   /* ---------- routing ---------- */
@@ -246,14 +236,6 @@ export async function createApp(options: AppOptions): Promise<App> {
       return uploadPhoto(req, res, playerId);
     }
 
-    const apiPhoto = /^\/api\/photos\/([^/]+)$/.exec(pathname);
-    if (apiPhoto) {
-      if (method !== 'DELETE') throw new HttpError(405, 'method-not-allowed');
-      const file = apiPhoto[1] ?? '';
-      if (!PHOTO_FILE_PATTERN.test(file)) throw new HttpError(400, 'invalid-file');
-      return deletePhoto(res, file);
-    }
-
     if (isPhoto) {
       if (!reading) throw new HttpError(405, 'method-not-allowed');
       const file = pathname.slice('/photos/'.length);
@@ -271,9 +253,13 @@ export async function createApp(options: AppOptions): Promise<App> {
     route(req, res).catch((error: unknown) => {
       const status = error instanceof HttpError ? error.status : 500;
       const code = error instanceof HttpError ? error.code : 'server-error';
-      // no names and no request contents in the log
-      if (status === 500)
-        console.error('request failed:', error instanceof Error ? error.name : '');
+      if (status === 500) {
+        // No names and no request contents in the log: only the kind of
+        // error and, for the file system, its code (ENOSPC, EACCES).
+        const name = error instanceof Error ? error.name : 'unknown';
+        const code = (error as NodeJS.ErrnoException | null)?.code;
+        console.error('request failed:', typeof code === 'string' ? `${name} ${code}` : name);
+      }
       if (res.headersSent) {
         res.destroy();
         return;
@@ -287,8 +273,13 @@ export async function createApp(options: AppOptions): Promise<App> {
     });
   });
 
+  /** Refuses a WebSocket handshake and closes the connection for good. */
   function reject(socket: Duplex, status: number, reason: string): void {
-    socket.end(`HTTP/1.1 ${status} ${reason}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
+    socket.end(
+      `HTTP/1.1 ${status} ${reason}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`,
+      // a client that keeps its side open would otherwise stay connected forever
+      () => socket.destroy(),
+    );
   }
 
   server.on('upgrade', (req: IncomingMessage, socket: Duplex, head: Buffer) => {
