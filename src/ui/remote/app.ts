@@ -3,13 +3,21 @@
  * sends and turns taps into commands. It stores nothing and decides nothing:
  * the TV page checks every command itself.
  */
-import { canPass, findDoor, isFinished, isPaused, showsCounts, unwrappedBy } from '../../core/game';
+import {
+  canPass,
+  findDoor,
+  hasStarted,
+  isFinished,
+  isPaused,
+  showsCounts,
+  unwrappedBy,
+} from '../../core/game';
 import type { Config, Door, GameState, Player } from '../../core/types';
 import { ApiError, getConfig } from '../../net/api';
 import { createLink, type Link, type LinkStatus } from '../../net/link';
 import type { Command, DisplayMessage, ServerMessage, Snapshot } from '../../shared/schema';
-import { avatar } from '../avatar';
-import { confirmDialog } from '../dialog';
+import { avatar, colorIndexOf, photoOf } from '../avatar';
+import { confirmNewCalendar } from '../dialog';
 import { h, replace } from '../dom';
 import { attrs, language, onLanguage, otherLanguage, setLanguage, t, tx } from '../i18n';
 import { icon } from '../icons';
@@ -17,10 +25,31 @@ import { chooseLanguage } from '../language-switch';
 import { doorTone, remoteGrid } from '../layout';
 import { pinScreen } from '../pin';
 import { createSetup, type SetupView } from '../setup/setup';
-import { afterwardsText, nameOf, progressText, statusLine } from '../text';
+import { afterwardsText, nameOf, progressText, statusLine, writeStatus } from '../text';
 import { keepAwake } from '../wake-lock';
 
 type Panel = 'offline' | 'tv-setup' | 'calendar' | 'paused' | 'opening' | 'reveal' | 'finale';
+
+/** How long to wait before asking the laptop again when it did not answer. */
+const RETRY_MS = 1500;
+
+/** A panel that only says something: a headline, a sentence and maybe a note below. */
+function messagePanel(
+  title: string,
+  text: string,
+  options: { big?: boolean; note?: string | null; pulse?: number } = {},
+): HTMLElement {
+  return h(
+    'section',
+    { class: 'r-panel' },
+    options.pulse === undefined
+      ? null
+      : h('div', { class: 'r-pulse', 'aria-hidden': 'true' }, String(options.pulse)),
+    h('h1', { class: `r-panel__title ${options.big ? 'r-panel__title--big' : ''}`.trim() }, title),
+    h('p', { class: 'r-panel__text' }, text),
+    options.note ? h('p', { class: 'r-panel__note' }, options.note) : null,
+  );
+}
 
 export class RemoteApp {
   private config: Config | null = null;
@@ -33,6 +62,11 @@ export class RemoteApp {
   /** door tapped here, shown at once without waiting for the TV */
   private selected: number | null = null;
   private panel: Panel | null = null;
+  /** what the panel below the bar was built from, so it is only built again when that changes */
+  private panelKey = '';
+  private configTimer = 0;
+  /** the connection has been open before: the next time it opens, it is a return */
+  private wasConnected = false;
   private readonly link: Link<'remote'>;
 
   private readonly connection = h('p', { class: 'r-connection', role: 'status' });
@@ -81,25 +115,23 @@ export class RemoteApp {
 
     this.actionButton.addEventListener('click', () => this.actionCommand?.());
     this.grid.addEventListener('click', (event) => {
-      const door = (event.target as HTMLElement).closest<HTMLButtonElement>('.rdoor');
+      const door =
+        event.target instanceof Element ? event.target.closest<HTMLButtonElement>('.rdoor') : null;
       if (door && !door.disabled) this.choose(Number(door.dataset.number));
     });
 
     // no context menu on long press, no text selection, see remote.css
     document.addEventListener('contextmenu', (event) => event.preventDefault());
     document.addEventListener('pointerdown', (event) => {
-      if (
-        !this.menu.hidden &&
-        !this.menu.contains(event.target as Node) &&
-        event.target !== this.menuButton
-      ) {
-        this.toggleMenu(false);
-      }
+      const target = event.target instanceof Node ? event.target : null;
+      const inside = this.menu.contains(target) || this.menuButton.contains(target);
+      if (!this.menu.hidden && !inside) this.toggleMenu(false);
     });
     window.addEventListener('resize', () => this.layout());
     onLanguage(this, () => {
       // the panels are written from the state, so they are simply written again
       this.panel = null;
+      this.panelKey = '';
       this.render();
     });
     keepAwake();
@@ -108,8 +140,15 @@ export class RemoteApp {
       onMessage: (message) => this.onMessage(message),
       onStatus: (status) => {
         this.linkStatus = status;
-        if (status === 'open') this.link.send({ type: 'hello' });
-        else this.displays = 0;
+        if (status === 'open') {
+          this.link.send({ type: 'hello' });
+          // While the phone was away, people or the language may have changed,
+          // and the message about it went past this phone.
+          if (this.wasConnected) void this.loadConfig();
+          this.wasConnected = true;
+        } else {
+          this.displays = 0;
+        }
         this.render();
       },
     });
@@ -124,13 +163,19 @@ export class RemoteApp {
   /* ---------- configuration ---------- */
 
   private async loadConfig(): Promise<void> {
+    window.clearTimeout(this.configTimer);
     try {
       const { config, language: chosen } = await getConfig();
       if (chosen !== null) setLanguage(chosen);
       this.applyConfig(config);
     } catch (error) {
-      if (error instanceof ApiError && error.pinRequired) this.showPin();
-      else window.setTimeout(() => void this.loadConfig(), 1500);
+      if (error instanceof ApiError && error.pinRequired) {
+        this.showPin();
+        return;
+      }
+      // one timer for all callers, so several failures do not multiply the requests
+      window.clearTimeout(this.configTimer);
+      this.configTimer = window.setTimeout(() => void this.loadConfig(), RETRY_MS);
     }
   }
 
@@ -172,6 +217,10 @@ export class RemoteApp {
     return this.snapshot?.game ?? null;
   }
 
+  private get gameRunning(): boolean {
+    return this.game !== null && hasStarted(this.game);
+  }
+
   private openSetup(firstRun: boolean): void {
     if (this.setup) return;
     this.firstRun = firstRun;
@@ -179,7 +228,7 @@ export class RemoteApp {
     this.setup = createSetup({
       variant: 'remote',
       config: this.config,
-      gameRunning: (this.game?.history.length ?? 0) > 0,
+      gameRunning: this.gameRunning,
       unwrapped: (id) => (this.game ? unwrappedBy(this.game, id) : 0),
       onSaved: (config) => {
         this.closeSetup();
@@ -218,7 +267,7 @@ export class RemoteApp {
     if (message.type === 'state') {
       this.snapshot = message.snapshot;
       this.selected = message.snapshot.selected;
-      this.setup?.setGameRunning((this.game?.history.length ?? 0) > 0);
+      this.setup?.setGameRunning(this.gameRunning);
       this.render();
     } else if (message.type === 'language') {
       setLanguage(message.language);
@@ -228,9 +277,9 @@ export class RemoteApp {
       if (message.displays === 0) this.snapshot = null;
       if (appeared) this.link.send({ type: 'hello' });
       this.render();
-    } else if (!this.setup?.isBusy()) {
+    } else if (message.type === 'configChanged') {
       // our own setup reports back itself when its upload is done
-      void this.loadConfig();
+      if (!this.setup?.isBusy()) void this.loadConfig();
     }
   }
 
@@ -305,16 +354,7 @@ export class RemoteApp {
   }
 
   private async askNewGame(): Promise<void> {
-    const game = this.game;
-    if (game && game.history.length > 0 && !isFinished(game)) {
-      const ok = await confirmDialog({
-        title: t().game.newGameTitle,
-        message: t().game.newGameText,
-        confirm: t().common.newCalendar,
-      });
-      if (!ok) return;
-    }
-    this.send({ type: 'newGame' });
+    if (await confirmNewCalendar(this.game)) this.send({ type: 'newGame' });
   }
 
   /* ---------- rendering ---------- */
@@ -323,8 +363,8 @@ export class RemoteApp {
     const snapshot = this.snapshot;
     if (this.linkStatus !== 'open' || this.displays === 0 || !snapshot) return 'offline';
     if (snapshot.view === 'setup' || !snapshot.game) return 'tv-setup';
-    if (snapshot.phase === 'opening') return 'opening';
-    if (snapshot.phase === 'reveal') return 'reveal';
+    if (snapshot.phase === 'opening' && snapshot.opening !== null) return 'opening';
+    if (snapshot.phase === 'reveal' && snapshot.game.reveal !== undefined) return 'reveal';
     if (snapshot.phase === 'finale') return 'finale';
     if (snapshot.phase === 'idle' && isPaused(snapshot.game)) return 'paused';
     return 'calendar';
@@ -336,82 +376,58 @@ export class RemoteApp {
     const panel = this.currentPanel();
     const changed = panel !== this.panel;
     this.panel = panel;
-    this.main.dataset.panel = panel;
 
     if (panel === 'calendar') {
       if (changed) replace(this.body, this.status, this.grid);
+      this.panelKey = '';
       this.renderStatus();
       this.renderCalendar();
-    } else if (panel === 'opening') {
-      replace(
-        this.body,
-        h(
-          'section',
-          { class: 'r-panel' },
-          h(
-            'div',
-            { class: 'r-pulse', 'aria-hidden': 'true' },
-            String(this.snapshot?.opening ?? ''),
-          ),
-          h('h1', { class: 'r-panel__title' }, t().game.opening(this.snapshot?.opening ?? '')),
-          h('p', { class: 'r-panel__text' }, t().remote.lookAtTv),
-        ),
-      );
-    } else if (panel === 'reveal') {
-      this.renderReveal();
-    } else if (panel === 'paused') {
-      const game = this.game;
-      replace(
-        this.body,
-        h(
-          'section',
-          { class: 'r-panel' },
-          h('h1', { class: 'r-panel__title r-panel__title--big' }, t().common.pause),
-          h('p', { class: 'r-panel__text' }, t().remote.pausedText),
-          game && showsCounts(game) ? h('p', { class: 'r-panel__note' }, progressText(game)) : null,
-        ),
-      );
-    } else if (panel === 'finale') {
-      replace(
-        this.body,
-        h(
-          'section',
-          { class: 'r-panel' },
-          h('h1', { class: 'r-panel__title r-panel__title--big' }, t().game.merryChristmas),
-          h('p', { class: 'r-panel__text' }, t().game.allUnwrappedSentence),
-        ),
-      );
-    } else if (panel === 'tv-setup') {
-      replace(
-        this.body,
-        h(
-          'section',
-          { class: 'r-panel' },
-          h('h1', { class: 'r-panel__title' }, t().remote.tvSetupTitle),
-          h('p', { class: 'r-panel__text' }, t().remote.tvSetupText),
-        ),
-      );
     } else {
-      const connecting = this.linkStatus !== 'open';
-      replace(
-        this.body,
-        h(
-          'section',
-          { class: 'r-panel' },
-          h(
-            'h1',
-            { class: 'r-panel__title' },
-            connecting ? t().remote.connectingTitle : t().remote.noTvTitle,
-          ),
-          h(
-            'p',
-            { class: 'r-panel__text' },
-            connecting ? t().remote.connectingText : t().remote.noTvText,
-          ),
-        ),
-      );
+      this.renderPanel(panel);
     }
     this.renderAction();
+  }
+
+  /**
+   * Everything but the calendar is a panel built from a few values. It is
+   * only built again when one of them changes: messages arrive often, and a
+   * new button under a finger would swallow the tap.
+   */
+  private renderPanel(panel: Exclude<Panel, 'calendar'>): void {
+    const game = this.game;
+    const { remote, game: words, common } = t();
+    let key: unknown[];
+    let build: () => HTMLElement;
+    if (panel === 'reveal' && game?.reveal !== undefined) {
+      const reveal = this.revealModel(game, game.reveal);
+      key = [reveal];
+      build = () => this.revealPanel(reveal);
+    } else if (panel === 'opening') {
+      const door = this.snapshot?.opening ?? 0;
+      key = [door];
+      build = () => messagePanel(words.opening(door), remote.lookAtTv, { pulse: door });
+    } else if (panel === 'paused') {
+      const note = game && showsCounts(game) ? progressText(game) : null;
+      key = [note];
+      build = () => messagePanel(common.pause, remote.pausedText, { big: true, note });
+    } else if (panel === 'finale') {
+      key = [];
+      build = () => messagePanel(words.merryChristmas, words.allUnwrappedSentence, { big: true });
+    } else if (panel === 'tv-setup') {
+      key = [];
+      build = () => messagePanel(remote.tvSetupTitle, remote.tvSetupText);
+    } else {
+      const connecting = this.linkStatus !== 'open';
+      key = [connecting];
+      build = () =>
+        connecting
+          ? messagePanel(remote.connectingTitle, remote.connectingText)
+          : messagePanel(remote.noTvTitle, remote.noTvText);
+    }
+    const panelKey = JSON.stringify([language(), panel, ...key]);
+    if (panelKey === this.panelKey) return;
+    this.panelKey = panelKey;
+    replace(this.body, build());
   }
 
   private renderConnection(): void {
@@ -429,13 +445,7 @@ export class RemoteApp {
   private renderStatus(): void {
     const game = this.game;
     if (!game) return;
-    const line = statusLine(game, this.players, null);
-    replace(
-      this.status,
-      line.before,
-      line.strong === '' ? null : h('strong', { class: 'status__name' }, line.strong),
-      line.after,
-    );
+    writeStatus(this.status, statusLine(game, this.players, null));
   }
 
   private renderCalendar(): void {
@@ -468,10 +478,7 @@ export class RemoteApp {
     if (!el) return;
     const open = door.openedBy !== undefined;
     const player = this.players.find((p) => p.id === door.openedBy);
-    const photo =
-      door.photo !== undefined && player?.photos.includes(door.photo)
-        ? door.photo
-        : player?.photos[0];
+    const photo = photoOf(door, player);
     // the language is part of it because of the label read out by screen readers
     const signature = open
       ? `${language()}:open:${door.openedBy}:${photo ?? ''}:${player?.name ?? ''}`
@@ -479,10 +486,10 @@ export class RemoteApp {
     if (el.dataset.signature !== signature) {
       el.dataset.signature = signature;
       if (open) {
-        const index = this.players.findIndex((p) => p.id === door.openedBy);
+        const color = colorIndexOf(this.players, door.openedBy);
         replace(
           el,
-          avatar(player?.name ?? '', Math.max(0, index), photo, 'avatar--rdoor'),
+          avatar(player?.name ?? '', color, photo, 'avatar--rdoor'),
           h('span', { class: 'rdoor__name' }, player?.name ?? ''),
         );
         el.setAttribute('aria-label', t().game.doorOpened(door.number, player?.name ?? ''));
@@ -498,20 +505,25 @@ export class RemoteApp {
     el.setAttribute('aria-pressed', String(isSelected));
   }
 
-  private renderReveal(): void {
-    const game = this.game;
-    const number = game?.reveal;
-    if (!game || number === undefined) return;
+  /** What the panel of a reveal shows, as plain values. */
+  private revealModel(game: GameState, number: number) {
     const door = findDoor(game, number);
-    const index = this.players.findIndex((p) => p.id === door?.openedBy);
-    const player = this.players[index];
-    const photo =
-      door?.photo !== undefined && player?.photos.includes(door.photo)
-        ? door.photo
-        : player?.photos[0];
-    const passed = game.passed ?? [];
+    const player = this.players.find((p) => p.id === door?.openedBy);
+    return {
+      number,
+      name: player?.name ?? '',
+      color: colorIndexOf(this.players, door?.openedBy),
+      photo: photoOf(door, player),
+      passed: (game.passed ?? []).map((id) => nameOf(this.players, id)),
+      // how many gifts are left stays a secret while the party hides it
+      afterwards: showsCounts(game) ? afterwardsText(game, this.players, number) : null,
+      canPass: canPass(game),
+    };
+  }
+
+  private revealPanel(reveal: ReturnType<RemoteApp['revealModel']>): HTMLElement {
     let pass: HTMLElement | null = null;
-    if (canPass(game)) {
+    if (reveal.canPass) {
       // the person is not in the room: somebody else is drawn for this door
       const button = h(
         'button',
@@ -526,28 +538,18 @@ export class RemoteApp {
         h('p', { class: 'r-pass__hint' }, t().remote.passHint),
       );
     }
-    replace(
-      this.body,
-      h(
-        'section',
-        { class: 'r-panel r-panel--reveal' },
-        h('p', { class: 'r-panel__eyebrow' }, t().game.doorLabel(number)),
-        passed.length > 0
-          ? h(
-              'p',
-              { class: 'r-panel__note' },
-              t().game.sitsOut(passed.map((id) => nameOf(this.players, id))),
-            )
-          : null,
-        avatar(player?.name ?? '', Math.max(0, index), photo, 'avatar--remote-hero'),
-        h('h1', { class: 'r-panel__name' }, player?.name ?? ''),
-        h('p', { class: 'r-panel__text' }, t().game.unwraps),
-        // how many gifts are left stays a secret while the party hides it
-        showsCounts(game)
-          ? h('p', { class: 'r-panel__note' }, afterwardsText(game, this.players, number))
-          : null,
-        pass,
-      ),
+    return h(
+      'section',
+      { class: 'r-panel r-panel--reveal' },
+      h('p', { class: 'r-panel__eyebrow' }, t().game.doorLabel(reveal.number)),
+      reveal.passed.length > 0
+        ? h('p', { class: 'r-panel__note' }, t().game.sitsOut(reveal.passed))
+        : null,
+      avatar(reveal.name, reveal.color, reveal.photo, 'avatar--remote-hero'),
+      h('h1', { class: 'r-panel__name' }, reveal.name),
+      h('p', { class: 'r-panel__text' }, t().game.unwraps),
+      reveal.afterwards === null ? null : h('p', { class: 'r-panel__note' }, reveal.afterwards),
+      pass,
     );
   }
 

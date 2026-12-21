@@ -18,10 +18,8 @@ type Outbound<R extends Role> = R extends 'display' ? DisplayMessage : Command;
 
 export interface Link<R extends Role> {
   send(message: Outbound<R>): void;
-  readonly status: LinkStatus;
   /** Reconnects right away, e.g. after the PIN was entered. */
   retry(): void;
-  close(): void;
 }
 
 const FIRST_RETRY_MS = 400;
@@ -39,7 +37,6 @@ export function createLink<R extends Role>(
   let status: LinkStatus = 'connecting';
   let delay = FIRST_RETRY_MS;
   let timer: number | undefined;
-  let stopped = false;
 
   function setStatus(next: LinkStatus): void {
     if (status === next) return;
@@ -49,7 +46,6 @@ export function createLink<R extends Role>(
 
   function connect(): void {
     window.clearTimeout(timer);
-    if (stopped) return;
     const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
     const ws = new WebSocket(`${scheme}://${location.host}/ws?role=${role}`);
     socket = ws;
@@ -74,7 +70,6 @@ export function createLink<R extends Role>(
       if (socket !== ws) return;
       socket = null;
       setStatus('closed');
-      if (stopped) return;
       timer = window.setTimeout(connect, delay);
       delay = Math.min(MAX_RETRY_MS, delay * 1.7);
     });
@@ -82,8 +77,9 @@ export function createLink<R extends Role>(
   }
 
   function retry(): void {
-    if (stopped || socket?.readyState === WebSocket.OPEN) return;
-    if (socket?.readyState === WebSocket.CONNECTING) return;
+    if (socket?.readyState === WebSocket.OPEN || socket?.readyState === WebSocket.CONNECTING) {
+      return;
+    }
     delay = FIRST_RETRY_MS;
     connect();
   }
@@ -101,14 +97,6 @@ export function createLink<R extends Role>(
     send(message) {
       if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
     },
-    get status() {
-      return status;
-    },
     retry,
-    close() {
-      stopped = true;
-      window.clearTimeout(timer);
-      socket?.close();
-    },
   };
 }

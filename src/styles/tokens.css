@@ -31,14 +31,8 @@
   --font-door: 'Gloock', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
   --font-text: 'Figtree Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
-  /* radii grow with the size of the surface */
-  --radius-s: 0.5rem;
-  --radius-m: 0.875rem;
-  --radius-l: 1.375rem;
-
   /* motion: fast and direct for feedback, calm for larger surfaces */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --press: 100ms;
   --quick: 180ms;
   --calm: 320ms;

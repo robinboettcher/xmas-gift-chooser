@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MIN_TOUCH_DOOR, bestGrid, doorTone, remoteGrid } from './layout';
+import { MIN_TOUCH_DOOR, bestGrid, doorTone, neighbourDoor, remoteGrid } from './layout';
 
 describe('bestGrid', () => {
   it('fits every door into the area', () => {
@@ -75,5 +75,50 @@ describe('doorTone', () => {
       'gold',
       'cranberry',
     ]);
+  });
+});
+
+describe('neighbourDoor', () => {
+  // three columns:  7 2 9
+  //                 4 5 1
+  //                 8 3 6
+  const doors = [7, 2, 9, 4, 5, 1, 8, 3, 6];
+  const all = new Set(doors);
+
+  it('starts at the first closed door in reading order', () => {
+    expect(neighbourDoor(doors, all, 3, null, 'ArrowRight')).toBe(7);
+    expect(neighbourDoor(doors, new Set([5, 6]), 3, null, 'ArrowUp')).toBe(5);
+    expect(neighbourDoor(doors, new Set(), 3, null, 'ArrowDown')).toBeNull();
+  });
+
+  it('moves to the door next to the marker', () => {
+    expect(neighbourDoor(doors, all, 3, 5, 'ArrowLeft')).toBe(4);
+    expect(neighbourDoor(doors, all, 3, 5, 'ArrowRight')).toBe(1);
+    expect(neighbourDoor(doors, all, 3, 5, 'ArrowUp')).toBe(2);
+    expect(neighbourDoor(doors, all, 3, 5, 'ArrowDown')).toBe(3);
+  });
+
+  it('stays where it is at the edge of the calendar', () => {
+    expect(neighbourDoor(doors, all, 3, 7, 'ArrowLeft')).toBeNull();
+    expect(neighbourDoor(doors, all, 3, 7, 'ArrowUp')).toBeNull();
+    expect(neighbourDoor(doors, all, 3, 6, 'ArrowRight')).toBeNull();
+    expect(neighbourDoor(doors, all, 3, 6, 'ArrowDown')).toBeNull();
+  });
+
+  it('jumps over open doors', () => {
+    const closed = new Set([7, 9, 8, 6]);
+    expect(neighbourDoor(doors, closed, 3, 7, 'ArrowRight')).toBe(9);
+    expect(neighbourDoor(doors, closed, 3, 7, 'ArrowDown')).toBe(8);
+  });
+
+  it('prefers a door in the same row to a nearer one beside it', () => {
+    // from 4 to the right: 1 is two steps away in the same row, 2 is one step up
+    expect(neighbourDoor(doors, new Set([4, 2, 1]), 3, 4, 'ArrowRight')).toBe(1);
+    // with nothing left in the row, the door beside the path is taken
+    expect(neighbourDoor(doors, new Set([4, 2]), 3, 4, 'ArrowRight')).toBe(2);
+  });
+
+  it('ignores other keys', () => {
+    expect(neighbourDoor(doors, all, 3, 5, 'Enter')).toBeNull();
   });
 });

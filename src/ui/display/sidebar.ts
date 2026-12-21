@@ -72,7 +72,6 @@ export class Sidebar {
     this.list.dataset.count = String(players.length);
     this.progress.textContent = progressText(state);
     this.active = isFinished(state) ? undefined : lastDrawn(state);
-    this.rows.forEach((row, id) => row.classList.toggle('is-active', id === this.active));
     this.placeHighlight(false);
   }
 
@@ -177,7 +176,6 @@ export class Sidebar {
 
     this.progress.textContent = progressText(state);
     this.active = isFinished(state) ? undefined : lastDrawn(state);
-    this.rows.forEach((el, id) => el.classList.toggle('is-active', id === this.active));
     this.placeHighlight(true);
 
     if (remaining === 0) this.celebrate(row);
@@ -195,6 +193,8 @@ export class Sidebar {
       );
     }
     window.setTimeout(() => {
+      // taken back in the meantime: the list was drawn again without this row
+      if (!row.isConnected) return;
       const rect = row.getBoundingClientRect();
       this.sound.sparkle(6);
       this.particles.burst('star', rect.left + rect.width * 0.5, rect.top + rect.height * 0.3, {

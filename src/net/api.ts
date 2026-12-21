@@ -64,10 +64,6 @@ export async function uploadPhoto(playerId: string, image: Blob): Promise<string
   return ((await response.json()) as { file: string }).file;
 }
 
-export async function deletePhoto(file: string): Promise<void> {
-  await call(`/api/photos/${file}`, { method: 'DELETE' });
-}
-
 export async function login(pin: string): Promise<void> {
   await call('/api/login', { method: 'POST', ...json({ pin }) });
 }

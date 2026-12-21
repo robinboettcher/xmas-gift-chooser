@@ -155,6 +155,11 @@ export class Reveal {
     this.content.setAttribute('aria-label', t().game.revealLabel(content.door, content.name));
   }
 
+  /** The window changed its size: the name is measured again. */
+  refit(): void {
+    if (this.isOpen) this.fit();
+  }
+
   /** Shrinks the name until its longest word fits between the screen edges. */
   private fit(): void {
     this.name.style.fontSize = '';

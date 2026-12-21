@@ -57,17 +57,10 @@ const PATHS = {
     'M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2',
     'M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6',
   ],
-  calendar: [
-    'M4 5h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z',
-    'M3 10h18',
-    'M8 3v4',
-    'M16 3v4',
-  ],
-  arrowRight: ['M5 12h14', 'm13 6 6 6-6 6'],
 } as const;
 
 export type IconName = keyof typeof PATHS;
 
-export function icon(name: IconName, className?: string): SVGSVGElement {
-  return svgIcon(PATHS[name], className);
+export function icon(name: IconName): SVGSVGElement {
+  return svgIcon(PATHS[name]);
 }

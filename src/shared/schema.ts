@@ -50,7 +50,7 @@ function unique(values: readonly string[]): boolean {
 
 /* ---------- configuration ---------- */
 
-export const PlayerSchema = v.strictObject({
+const PlayerSchema = v.strictObject({
   id: PlayerId,
   name: Name,
   gifts: Gifts,
@@ -103,12 +103,11 @@ export const LoginSchema = v.strictObject({
 });
 
 /** Languages of the interface. */
-export const LanguageSchema = v.picklist(['de', 'en']);
+const LanguageSchema = v.picklist(['de', 'en']);
 export type Language = v.InferOutput<typeof LanguageSchema>;
 
 /** Body of PUT /api/language and content of data/settings.json. */
 export const SettingsSchema = v.strictObject({ language: LanguageSchema });
-export type Settings = v.InferOutput<typeof SettingsSchema>;
 
 /** Response of GET and PUT /api/config. */
 export type ConfigResponse = {
@@ -121,7 +120,7 @@ export type ConfigResponse = {
 
 /* ---------- game state (lives on the TV page) ---------- */
 
-export const DoorSchema = v.strictObject({
+const DoorSchema = v.strictObject({
   number: DoorNumber,
   openedBy: v.optional(PlayerId),
   photo: v.optional(PhotoFile),
@@ -175,10 +174,10 @@ export const CommandSchema = v.variant('type', [
 ]);
 export type Command = v.InferOutput<typeof CommandSchema>;
 
-export const PhaseSchema = v.picklist(['idle', 'opening', 'reveal', 'closing', 'finale']);
+const PhaseSchema = v.picklist(['idle', 'opening', 'reveal', 'closing', 'finale']);
 export type Phase = v.InferOutput<typeof PhaseSchema>;
 
-export const SnapshotSchema = v.strictObject({
+const SnapshotSchema = v.strictObject({
   /** what the TV currently shows */
   view: v.picklist(['setup', 'game']),
   phase: PhaseSchema,
@@ -200,7 +199,7 @@ export const DisplayMessageSchema = v.strictObject({
 export type DisplayMessage = v.InferOutput<typeof DisplayMessageSchema>;
 
 /** Sent by the server itself. */
-export const ServerMessageSchema = v.variant('type', [
+const ServerMessageSchema = v.variant('type', [
   v.strictObject({ type: v.literal('configChanged') }),
   v.strictObject({
     type: v.literal('presence'),

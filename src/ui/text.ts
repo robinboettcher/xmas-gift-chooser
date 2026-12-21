@@ -1,6 +1,7 @@
 /** Lines of text that depend on the state of the game, in the current language. */
 import { findDoor, isFinished, lastDrawn, openedCount, remainingFor } from '../core/game';
 import type { GameState, Player } from '../core/types';
+import { h, replace } from './dom';
 import { t, type StatusLine } from './i18n';
 
 export type { StatusLine } from './i18n';
@@ -22,6 +23,16 @@ export function statusLine(
   const chooser = lastDrawn(state);
   if (chooser === undefined) return plain(game.firstDoor);
   return game.chooses(nameOf(players, chooser));
+}
+
+/** Writes a status line into its heading, with the name set off. */
+export function writeStatus(el: HTMLElement, line: StatusLine): void {
+  replace(
+    el,
+    line.before,
+    line.strong === '' ? null : h('strong', { class: 'status__name' }, line.strong),
+    line.after,
+  );
 }
 
 export function remainingText(remaining: number): string {

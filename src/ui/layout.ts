@@ -82,6 +82,44 @@ export function remoteGrid(
   return { columns, rows: Math.ceil(doors / columns), size: Math.floor(size) };
 }
 
+/**
+ * The closed door the marker moves to with an arrow key: the nearest one in
+ * that direction, and rather one in the same row or column than one beside it.
+ * `doors` are the numbers in the order of the calendar. Without a marker the
+ * first closed door is taken. Null means that the marker stays where it is.
+ */
+export function neighbourDoor(
+  doors: readonly number[],
+  closed: ReadonlySet<number>,
+  columns: number,
+  from: number | null,
+  key: string,
+): number | null {
+  if (from === null) return doors.find((number) => closed.has(number)) ?? null;
+  const position = (number: number): { column: number; row: number } => {
+    const index = doors.indexOf(number);
+    return { column: index % columns, row: Math.floor(index / columns) };
+  };
+  const start = position(from);
+  const dx = key === 'ArrowRight' ? 1 : key === 'ArrowLeft' ? -1 : 0;
+  const dy = key === 'ArrowDown' ? 1 : key === 'ArrowUp' ? -1 : 0;
+  let best: number | null = null;
+  let bestCost = Infinity;
+  for (const number of closed) {
+    if (number === from) continue;
+    const to = position(number);
+    const along = (to.column - start.column) * dx + (to.row - start.row) * dy;
+    const across = Math.abs((to.column - start.column) * dy) + Math.abs((to.row - start.row) * dx);
+    if (along <= 0) continue;
+    const cost = along + across * 2.5;
+    if (cost < bestCost) {
+      bestCost = cost;
+      best = number;
+    }
+  }
+  return best;
+}
+
 export type DoorTone = 'paper' | 'cranberry' | 'fir' | 'gold';
 const TONES: readonly DoorTone[] = ['cranberry', 'paper', 'fir', 'gold'];
 

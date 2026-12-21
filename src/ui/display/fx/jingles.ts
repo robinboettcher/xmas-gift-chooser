@@ -11,7 +11,7 @@ export type Instrument = 'bell' | 'glockenspiel' | 'musicbox' | 'celesta' | 'har
  * chord), how many beats pass until the next step, and optionally how loud
  * it is compared to the others.
  */
-export type Step = readonly [pitch: number | readonly number[], beats: number, level?: number];
+type Step = readonly [pitch: number | readonly number[], beats: number, level?: number];
 
 export interface Jingle {
   id: string;

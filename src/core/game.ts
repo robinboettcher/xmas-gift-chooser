@@ -39,6 +39,11 @@ export function openedCount(state: GameState): number {
   return state.history.length;
 }
 
+/** True as soon as one door is open. */
+export function hasStarted(state: GameState): boolean {
+  return state.history.length > 0;
+}
+
 export function isFinished(state: GameState): boolean {
   return state.doors.length > 0 && state.history.length === state.doors.length;
 }
@@ -79,7 +84,8 @@ export function matchesRoster(state: GameState, players: readonly RosterEntry[])
 /**
  * True if a running calendar can take over these people and gift counts
  * without closing a door: everybody who already unwrapped something is still
- * there and has at least as many gifts as they unwrapped.
+ * there and has at least as many gifts as they unwrapped. The setup page
+ * announces the same rule before saving, see needsNewCalendar() there.
  */
 export function canAdjust(state: GameState, players: readonly RosterEntry[]): boolean {
   return state.roster.every((entry) => {
@@ -138,14 +144,14 @@ export function canOpen(state: GameState, number: number): OpenError | null {
   return null;
 }
 
-/**
- * Opens a door: draws the person and their photo for this gift.
- * @param photosOf returns the current photos of a person
- */
+/** Returns the current photos of a person. */
+export type PhotosOf = (playerId: string) => readonly string[];
+
+/** Opens a door: draws the person and their photo for this gift. */
 export function openDoor(
   state: GameState,
   number: number,
-  photosOf: (playerId: string) => readonly string[],
+  photosOf: PhotosOf,
   rng: Rng,
 ): GameState {
   const error = canOpen(state, number);
@@ -161,7 +167,7 @@ function withDoorFor(
   state: GameState,
   number: number,
   winner: string,
-  photosOf: (playerId: string) => readonly string[],
+  photosOf: PhotosOf,
   rng: Rng,
 ): GameState {
   const shown = state.history.flatMap((n) => {
@@ -232,11 +238,7 @@ export function canPass(state: GameState): boolean {
  * the door is drawn again among the others. Whoever passed for this door is
  * not drawn for it again. Returns the state unchanged if nobody can step in.
  */
-export function passDoor(
-  state: GameState,
-  photosOf: (playerId: string) => readonly string[],
-  rng: Rng,
-): GameState {
+export function passDoor(state: GameState, photosOf: PhotosOf, rng: Rng): GameState {
   const number = state.reveal;
   const absent = number === undefined ? undefined : findDoor(state, number)?.openedBy;
   const candidates = standIns(state);

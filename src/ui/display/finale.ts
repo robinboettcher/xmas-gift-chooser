@@ -51,10 +51,6 @@ export class Finale {
     );
   }
 
-  get isOpen(): boolean {
-    return !this.el.hidden;
-  }
-
   /** The greeting, letter by letter so each one can be animated. */
   private writeTitle(): void {
     const title = t().game.merryChristmas;

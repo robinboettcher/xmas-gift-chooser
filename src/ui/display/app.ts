@@ -10,6 +10,7 @@ import {
   closeReveal,
   closedDoors,
   findDoor,
+  hasStarted,
   isFinished,
   isPaused,
   matchesRoster,
@@ -23,16 +24,18 @@ import {
   showsCounts,
   undo,
   unwrappedBy,
+  type PhotosOf,
 } from '../../core/game';
 import { clearGame, loadGame, saveGame } from '../../core/storage';
 import type { Config, GameState, Player } from '../../core/types';
+import { colorIndexOf, photoOf } from '../avatar';
 import { ApiError, getConfig } from '../../net/api';
 import { createLink, type Link } from '../../net/link';
 import type { Command, Phase, ServerMessage, Snapshot } from '../../shared/schema';
-import { confirmDialog, openSheet } from '../dialog';
+import { confirmNewCalendar, openSheet } from '../dialog';
 import { h, prefersReducedMotion, replace } from '../dom';
-import { attrs, onLanguage, setLanguage, t, tx, type Messages } from '../i18n';
-import { icon, type IconName } from '../icons';
+import { onLanguage, setLanguage, t, tx } from '../i18n';
+import { neighbourDoor } from '../layout';
 import { pinScreen } from '../pin';
 import { createSetup, type SetupView } from '../setup/setup';
 import {
@@ -41,6 +44,7 @@ import {
   openError,
   progressText,
   statusLine,
+  writeStatus,
   type StatusLine,
 } from '../text';
 import { keepAwake } from '../wake-lock';
@@ -49,12 +53,12 @@ import { ParticleField } from './fx/particles';
 import { Sound } from './fx/sound';
 import { SoundPicker } from './fx/soundscape';
 import { pickVariant } from './fx/variants';
-import { colorIndexOf } from './mode';
 import { DoorsMode, type DoorShow } from './modes/doors/doors';
 import { Pause } from './pause';
 import { remoteCard, setRemoteCount } from './remote-link';
 import { Reveal, type RevealContent } from './reveal';
 import { Sidebar } from './sidebar';
+import { Toolbar } from './toolbar';
 
 const MESSAGE_MS = 2800;
 /** how long the hint about sound stays on screen */
@@ -63,6 +67,13 @@ const SNOW = ['#ffffff', '#dcebff'];
 /** flakes per second: a few over the calendar, more in the picture of the break */
 const SNOWFALL = 3;
 const SNOWFALL_PAUSE = 9;
+/** how long to wait before asking the server again when it did not answer */
+const RETRY_MS = 1500;
+
+/** While a reveal is open, list and status line still show the gift as wrapped. */
+function beforeReveal(game: GameState): GameState {
+  return game.reveal !== undefined ? undo(game) : game;
+}
 
 export class DisplayApp {
   private config: Config | null = null;
@@ -80,6 +91,9 @@ export class DisplayApp {
   private readonly sounds = new SoundPicker();
   private messageTimer = 0;
   private message: string | null = null;
+  private configTimer = 0;
+  /** the connection has been open before: the next time it opens, it is a return */
+  private wasConnected = false;
 
   private readonly link: Link<'display'>;
   private setup: SetupView | null = null;
@@ -91,8 +105,17 @@ export class DisplayApp {
   private readonly particles: ParticleField;
   private readonly sound = new Sound();
   private readonly status = h('h1', { class: 'status', 'aria-live': 'polite' });
-  private readonly tools = h('div', { class: 'tools' });
-  private readonly topbar = h('header', { class: 'topbar' }, this.status, this.tools);
+  private readonly tools = new Toolbar({
+    random: () => this.handle({ type: 'random' }),
+    undo: () => this.handle({ type: 'undo' }),
+    pause: () => this.handle({ type: 'pause', on: true }),
+    people: () => this.openSetup(false),
+    remote: () => this.showRemoteSheet(),
+    showCounts: () => this.toggleCounts(true),
+    toggleSound: () => this.toggleSound(),
+    fullscreen: () => this.toggleFullscreen(),
+  });
+  private readonly topbar = h('header', { class: 'topbar' }, this.status, this.tools.el);
   private readonly calendarArea = h('div', { class: 'calendar-area' });
   private readonly reveal = new Reveal({
     onNext: () => this.handle({ type: 'next' }),
@@ -101,18 +124,15 @@ export class DisplayApp {
   private readonly pause = new Pause(() => this.handle({ type: 'pause', on: false }));
   private readonly sidebar: Sidebar;
   private readonly finale: Finale;
-  private readonly mode = new DoorsMode();
+  private readonly mode: DoorsMode;
   private readonly gameEl: HTMLElement;
   private readonly soundHint = h(
     'p',
     { class: 'sound-hint', hidden: true },
     tx((m) => m.display.soundHint),
   );
-  private soundButton!: HTMLButtonElement;
-  private countsButton!: HTMLButtonElement;
   private hintShown = false;
   private hintTimer = 0;
-  private modeMounted = false;
 
   constructor(private readonly root: HTMLElement) {
     this.particles = new ParticleField(this.canvas);
@@ -121,7 +141,16 @@ export class DisplayApp {
       onView: () => this.handle({ type: 'next' }),
       onNewGame: () => void this.askNewGame(),
     });
-    this.buildTools();
+    this.mode = new DoorsMode(this.calendarArea, {
+      players: () => this.players,
+      game: () => this.game,
+      particles: this.particles,
+      sound: this.sound,
+      reveal: this.reveal,
+      chrome: [this.topbar, this.sidebar.el],
+      onPick: (door) => this.handle({ type: 'open', door }),
+      reducedMotion: prefersReducedMotion,
+    });
     this.gameEl = h(
       'div',
       { class: 'game' },
@@ -142,13 +171,18 @@ export class DisplayApp {
     window.addEventListener('resize', () => {
       this.sidebar.placeHighlight(false);
       this.fitStatus();
+      this.reveal.refit();
     });
     document.addEventListener('fullscreenchange', () => this.sidebar.placeHighlight(false));
 
     this.link = createLink('display', {
       onMessage: (message) => this.onLinkMessage(message),
       onStatus: (status) => {
-        if (status === 'open') this.broadcast();
+        if (status !== 'open') return;
+        this.broadcast();
+        // while the connection was down, a phone may have changed people or the language
+        if (this.wasConnected) void this.loadConfig();
+        this.wasConnected = true;
       },
     });
 
@@ -158,6 +192,7 @@ export class DisplayApp {
   /* ---------- configuration ---------- */
 
   private async loadConfig(): Promise<void> {
+    window.clearTimeout(this.configTimer);
     try {
       const response = await getConfig();
       this.publicHost = response.publicHost;
@@ -166,10 +201,12 @@ export class DisplayApp {
     } catch (error) {
       if (error instanceof ApiError && error.pinRequired) {
         this.showPin();
-      } else {
-        // the server is restarting or the laptop just woke up: try again shortly
-        window.setTimeout(() => void this.loadConfig(), 1500);
+        return;
       }
+      // The server is restarting or the laptop just woke up: try again shortly.
+      // One timer for all callers, so several failures do not multiply the requests.
+      window.clearTimeout(this.configTimer);
+      this.configTimer = window.setTimeout(() => void this.loadConfig(), RETRY_MS);
     }
   }
 
@@ -223,7 +260,7 @@ export class DisplayApp {
       // A gift turned up late or somebody joined: a calendar with open doors
       // keeps them and only gains or loses closed doors. Without an open
       // door a new calendar is just as good and has its numbers mixed again.
-      game = game.history.length > 0 ? adjustGame(game, this.config.players) : null;
+      game = hasStarted(game) ? adjustGame(game, this.config.players) : null;
       if (game) {
         saveGame(localStorage, game);
         // the doors changed: a running show ends, an open reveal stays open
@@ -231,21 +268,26 @@ export class DisplayApp {
       }
     }
     const fresh = game === null;
-    if (fresh) {
-      game = newGame(
-        this.config.players,
-        Math.random,
-        previous?.sound ?? true,
-        previous ? showsCounts(previous) : true,
-      );
+    if (game === null) {
+      game = this.freshGame(this.config, previous);
       // a gift that is added during dinner does not end the break
       if (previous && isPaused(previous)) game = setPaused(game, true);
       saveGame(localStorage, game);
       this.resetShow();
     }
     this.game = game;
-    this.sound.setEnabled(game?.sound ?? true);
+    this.sound.setEnabled(game.sound);
     return fresh;
+  }
+
+  /** A new calendar that keeps what was chosen for the last one: sound and the list of gifts. */
+  private freshGame(config: Config, previous: GameState | null): GameState {
+    return newGame(
+      config.players,
+      Math.random,
+      previous?.sound ?? true,
+      previous ? showsCounts(previous) : true,
+    );
   }
 
   private dropGame(): void {
@@ -261,12 +303,10 @@ export class DisplayApp {
     this.opening = null;
     this.selected = null;
     this.typed = '';
-    if (this.modeMounted) {
-      this.mode.cancel();
-      this.mode.stopWave();
-      this.mode.setAway(null);
-      this.mode.setSelected(null);
-    }
+    this.mode.cancel();
+    this.mode.stopWave();
+    this.mode.setAway(null);
+    this.mode.setSelected(null);
     this.reveal.reset();
     this.finale.hide();
     this.particles.clear();
@@ -279,11 +319,10 @@ export class DisplayApp {
     this.firstRun = firstRun;
     this.view = 'setup';
     this.particles.setAmbient(null);
-    const running = this.game !== null && this.game.history.length > 0;
     this.setup = createSetup({
       variant: 'display',
       config: this.config,
-      gameRunning: running,
+      gameRunning: this.game !== null && hasStarted(this.game),
       unwrapped: (id) => (this.game ? unwrappedBy(this.game, id) : 0),
       intro: remoteCard(this.publicHost, (m) =>
         firstRun ? m.display.setupOnPhone : m.common.remote,
@@ -319,20 +358,6 @@ export class DisplayApp {
     this.view = 'game';
     if (entering) replace(this.root, this.gameEl);
 
-    if (!this.modeMounted) {
-      this.mode.mount(this.calendarArea, {
-        players: () => this.players,
-        game: () => this.game as GameState,
-        particles: this.particles,
-        sound: this.sound,
-        reveal: this.reveal,
-        chrome: [this.topbar, this.sidebar.el],
-        onPick: (door) => this.handle({ type: 'open', door: Number(door) }),
-        reducedMotion: prefersReducedMotion,
-      });
-      this.modeMounted = true;
-    }
-
     this.restore(fresh || entering);
     if (fresh) void this.mode.intro();
     this.renderSoundHint();
@@ -344,7 +369,7 @@ export class DisplayApp {
     const game = this.game;
     if (!game) return;
     const revealDoor = game.reveal;
-    this.gameEl.classList.toggle('game--secret', !showsCounts(game));
+    this.renderCounts(game);
 
     if (full || this.phase === 'idle') {
       this.mode.setAway(revealDoor ?? null);
@@ -355,7 +380,7 @@ export class DisplayApp {
     if (revealDoor !== undefined && this.phase === 'idle') {
       // after a reload: the reveal stands again, exactly as before
       this.phase = 'reveal';
-      this.reveal.showInstant(this.revealContent(revealDoor));
+      this.reveal.showInstant(this.revealContent(game, revealDoor));
       this.reveal.focusNext();
     } else if (revealDoor === undefined && isFinished(game) && this.phase === 'idle' && full) {
       this.phase = 'finale';
@@ -374,7 +399,6 @@ export class DisplayApp {
     const game = this.game;
     if (!game) return;
     const paused = isPaused(game) && this.phase === 'idle';
-    this.pause.setProgress(showsCounts(game) ? progressText(game) : '');
     const moving = !prefersReducedMotion();
     if (paused) this.pause.show(animate && moving);
     else this.pause.hide(animate && moving);
@@ -383,17 +407,23 @@ export class DisplayApp {
     }
   }
 
+  /** Everything that tells or hides how many gifts are left, apart from the list itself. */
+  private renderCounts(game: GameState): void {
+    const shown = showsCounts(game);
+    this.gameEl.classList.toggle('game--secret', !shown);
+    this.pause.setProgress(shown ? progressText(game) : '');
+    if (game.reveal !== undefined) this.reveal.relabel(this.revealContent(game, game.reveal));
+  }
+
   private renderSidebar(): void {
     if (!this.game) return;
-    // while a reveal is open the list still shows the gift as wrapped
-    const shown = this.game.reveal !== undefined ? undo(this.game) : this.game;
-    this.sidebar.render(this.players, shown);
+    this.sidebar.render(this.players, beforeReveal(this.game));
     this.renderRemoteHint();
   }
 
   /** On the start screen the sidebar shows how to connect a phone, if there is room. */
   private renderRemoteHint(): void {
-    const start = this.game !== null && this.game.history.length === 0 && this.remotes === 0;
+    const start = this.game !== null && !hasStarted(this.game) && this.remotes === 0;
     if (start && this.players.length <= 6) {
       replace(
         this.sidebar.extra,
@@ -405,19 +435,16 @@ export class DisplayApp {
     this.sidebar.placeHighlight(false);
   }
 
-  private revealContent(door: number): RevealContent {
-    const game = this.game as GameState;
+  private readonly photosOf: PhotosOf = (id) => this.players.find((p) => p.id === id)?.photos ?? [];
+
+  private revealContent(game: GameState, door: number): RevealContent {
     const entry = findDoor(game, door);
     const player = this.players.find((p) => p.id === entry?.openedBy);
-    const photo =
-      entry?.photo !== undefined && player?.photos.includes(entry.photo)
-        ? entry.photo
-        : player?.photos[0];
     const passed = game.reveal === door ? (game.passed ?? []) : [];
     return {
       door,
       name: player?.name ?? '',
-      photo,
+      photo: photoOf(entry, player),
       colorIndex: colorIndexOf(this.players, entry?.openedBy),
       afterwards: showsCounts(game) ? afterwardsText(game, this.players, door) : '',
       note:
@@ -433,9 +460,7 @@ export class DisplayApp {
     this.renderStatus();
     this.renderTools();
     this.renderSidebar();
-    const door = this.game.reveal;
-    if (door !== undefined) this.reveal.relabel(this.revealContent(door));
-    this.pause.setProgress(showsCounts(this.game) ? progressText(this.game) : '');
+    this.renderCounts(this.game);
   }
 
   /* ---------- status line and tools ---------- */
@@ -447,15 +472,9 @@ export class DisplayApp {
     else if (this.typed !== '') {
       line = t().game.typed(this.typed);
     } else {
-      const shown = this.game.reveal !== undefined ? undo(this.game) : this.game;
-      line = statusLine(shown, this.players, this.opening);
+      line = statusLine(beforeReveal(this.game), this.players, this.opening);
     }
-    replace(
-      this.status,
-      line.before,
-      line.strong === '' ? null : h('strong', { class: 'status__name' }, line.strong),
-      line.after,
-    );
+    writeStatus(this.status, line);
     this.fitStatus();
   }
 
@@ -484,88 +503,11 @@ export class DisplayApp {
     }, MESSAGE_MS);
   }
 
-  private tool(
-    label: (messages: Messages) => string,
-    symbol: IconName,
-    action: () => void,
-    key?: (messages: Messages) => string,
-  ): HTMLButtonElement {
-    const button = attrs(h('button', { class: 'tool', type: 'button' }, icon(symbol)), {
-      title: (m) => (key === undefined ? label(m) : `${label(m)} (${key(m)})`),
-      'aria-label': label,
-    });
-    button.addEventListener('click', () => {
-      action();
-      button.blur(); // keep Space and Enter free for the game
-    });
-    return button;
-  }
-
-  private buildTools(): void {
-    // title and label of the sound button depend on the state, see renderTools
-    this.soundButton = h('button', { class: 'tool', type: 'button' }, icon('soundOn'));
-    this.soundButton.addEventListener('click', () => {
-      this.toggleSound();
-      this.soundButton.blur();
-    });
-    // brings the list of gifts back; the button that hides it sits on the list itself
-    this.countsButton = this.tool(
-      (m) => m.display.showGifts,
-      'listShow',
-      () => this.toggleCounts(true),
-      () => 'L',
-    );
-    this.tools.append(
-      this.tool(
-        (m) => m.common.randomDoor,
-        'dice',
-        () => this.handle({ type: 'random' }),
-        (m) => m.display.randomKey,
-      ),
-      this.tool(
-        (m) => m.common.undo,
-        'undo',
-        () => this.handle({ type: 'undo' }),
-        () => 'U',
-      ),
-      this.tool(
-        (m) => m.common.pause,
-        'pause',
-        () => this.handle({ type: 'pause', on: true }),
-        () => 'P',
-      ),
-      this.tool(
-        (m) => m.common.players,
-        'people',
-        () => this.openSetup(false),
-      ),
-      this.tool(
-        (m) => m.common.remote,
-        'phone',
-        () => this.showRemoteSheet(),
-      ),
-      this.countsButton,
-      this.soundButton,
-      this.tool(
-        (m) => m.display.fullscreen,
-        'fullscreen',
-        () => this.toggleFullscreen(),
-        () => 'F',
-      ),
-    );
-    this.renderTools();
-  }
-
   private renderTools(): void {
-    const on = this.game?.sound ?? true;
-    replace(this.soundButton, icon(on ? 'soundOn' : 'soundOff'));
-    const label = on ? t().display.soundOff : t().display.soundOn;
-    this.soundButton.title = label;
-    this.soundButton.setAttribute('aria-label', label);
-    this.soundButton.setAttribute('aria-pressed', String(!on));
-
-    const shown = this.game ? showsCounts(this.game) : true;
-    this.countsButton.hidden = shown;
+    this.tools.render({
+      sound: this.game?.sound ?? true,
+      counts: this.game ? showsCounts(this.game) : true,
+    });
     // one button more or less changes the room for the status line
     this.fitStatus();
   }
@@ -576,7 +518,7 @@ export class DisplayApp {
    */
   private renderSoundHint(): void {
     const waiting = !this.sound.unlocked && (this.game?.sound ?? false);
-    this.soundButton.classList.toggle('tool--waiting', waiting);
+    this.tools.setSoundWaiting(waiting);
     window.clearTimeout(this.hintTimer);
     if (!waiting) {
       this.soundHint.hidden = true;
@@ -607,9 +549,7 @@ export class DisplayApp {
     const next = setCounts(game, shown ?? !showsCounts(game));
     if (next === game) return;
     this.setGame(next);
-    this.gameEl.classList.toggle('game--secret', !showsCounts(next));
-    if (next.reveal !== undefined) this.reveal.relabel(this.revealContent(next.reveal));
-    this.pause.setProgress(showsCounts(next) ? progressText(next) : '');
+    this.renderCounts(next);
     this.renderSidebar();
     this.renderTools();
     this.broadcast();
@@ -642,16 +582,12 @@ export class DisplayApp {
   private pass(): void {
     const game = this.game;
     if (!game || this.phase !== 'reveal' || game.reveal === undefined) return;
-    const next = passDoor(
-      game,
-      (id) => this.players.find((p) => p.id === id)?.photos ?? [],
-      Math.random,
-    );
+    const next = passDoor(game, this.photosOf, Math.random);
     if (next === game) return;
     this.setGame(next);
     const door = game.reveal;
     this.mode.refresh(door);
-    this.reveal.swap(this.revealContent(door));
+    this.reveal.swap(this.revealContent(next, door));
     this.sound.pop();
     this.broadcast();
   }
@@ -684,7 +620,7 @@ export class DisplayApp {
       game,
       selected: this.selected,
       opening: this.opening,
-      columns: this.modeMounted ? this.mode.columns : 1,
+      columns: this.mode.columns,
     };
   }
 
@@ -735,7 +671,7 @@ export class DisplayApp {
         void this.next();
         break;
       case 'undo':
-        this.undo();
+        this.undoLast();
         break;
       case 'random': {
         if (this.phase !== 'idle') return;
@@ -776,12 +712,7 @@ export class DisplayApp {
     if (error !== null) return;
 
     // The draw. From here on the winner is fixed, the rest is show.
-    const game = openDoor(
-      before,
-      door,
-      (id) => this.players.find((p) => p.id === id)?.photos ?? [],
-      Math.random,
-    );
+    const game = openDoor(before, door, this.photosOf, Math.random);
     this.setGame(game);
     const winner = this.players.find((p) => p.id === findDoor(game, door)?.openedBy);
     if (!winner) return;
@@ -803,9 +734,9 @@ export class DisplayApp {
       last: isFinished(game),
       variant,
       sounds: this.sounds.next(Math.random),
-      reveal: this.revealContent(door),
+      reveal: this.revealContent(game, door),
     };
-    await this.mode.play(winner, show.reveal.photo, show);
+    await this.mode.play(show);
     if (id !== this.showId) return;
 
     this.phase = 'reveal';
@@ -849,6 +780,8 @@ export class DisplayApp {
       this.renderRemoteHint();
     });
     if (id !== this.showId) return;
+    // names or photos that changed during the show reach the doors now
+    this.mode.render();
 
     if (isFinished(closed)) {
       this.phase = 'finale';
@@ -863,7 +796,7 @@ export class DisplayApp {
   }
 
   /** Closes the door opened last. Works at any moment, also in the middle of a show. */
-  private undo(): void {
+  private undoLast(): void {
     const game = this.game;
     if (!game || game.history.length === 0) {
       if (game) this.say(t().game.noDoorOpen);
@@ -879,26 +812,16 @@ export class DisplayApp {
 
   private startNewGame(): void {
     if (!this.config) return;
-    const sound = this.game?.sound ?? true;
-    const counts = this.game ? showsCounts(this.game) : true;
+    const game = this.freshGame(this.config, this.game);
     this.resetShow();
-    this.game = newGame(this.config.players, Math.random, sound, counts);
-    saveGame(localStorage, this.game);
+    this.setGame(game);
     this.restore(true);
     void this.mode.intro();
     this.broadcast();
   }
 
   private async askNewGame(): Promise<void> {
-    if (this.game && !isFinished(this.game) && this.game.history.length > 0) {
-      const ok = await confirmDialog({
-        title: t().game.newGameTitle,
-        message: t().game.newGameText,
-        confirm: t().common.newCalendar,
-      });
-      if (!ok) return;
-    }
-    this.startNewGame();
+    if (await confirmNewCalendar(this.game)) this.startNewGame();
   }
 
   /* ---------- keyboard: the fallback if the Wi-Fi fails ---------- */
@@ -907,8 +830,8 @@ export class DisplayApp {
     if (this.view !== 'game' || !this.game) return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (document.querySelector('dialog[open]')) return;
-    const target = event.target as HTMLElement | null;
-    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+    const target = event.target instanceof Element ? event.target : null;
+    if (target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA') return;
 
     const key = event.key;
     const confirmKey = key === 'Enter' || key === ' ';
@@ -992,35 +915,13 @@ export class DisplayApp {
   private moveSelection(key: string): void {
     const game = this.game;
     if (!game || this.phase !== 'idle') return;
-    const closed = new Set(closedDoors(game));
-    if (closed.size === 0) return;
-    const columns = this.mode.columns;
-    const position = (number: number): { column: number; row: number } => {
-      const index = game.doors.findIndex((door) => door.number === number);
-      return { column: index % columns, row: Math.floor(index / columns) };
-    };
-    if (this.selected === null) {
-      // start at the first closed door in reading order
-      this.select(game.doors.find((door) => closed.has(door.number))?.number ?? null);
-      return;
-    }
-    const from = position(this.selected);
-    const dx = key === 'ArrowRight' ? 1 : key === 'ArrowLeft' ? -1 : 0;
-    const dy = key === 'ArrowDown' ? 1 : key === 'ArrowUp' ? -1 : 0;
-    let best: number | null = null;
-    let bestCost = Infinity;
-    for (const number of closed) {
-      if (number === this.selected) continue;
-      const to = position(number);
-      const along = (to.column - from.column) * dx + (to.row - from.row) * dy;
-      const across = Math.abs((to.column - from.column) * dy) + Math.abs((to.row - from.row) * dx);
-      if (along <= 0) continue;
-      const cost = along + across * 2.5;
-      if (cost < bestCost) {
-        bestCost = cost;
-        best = number;
-      }
-    }
-    if (best !== null) this.select(best);
+    const door = neighbourDoor(
+      game.doors.map((entry) => entry.number),
+      new Set(closedDoors(game)),
+      this.mode.columns,
+      this.selected,
+      key,
+    );
+    if (door !== null) this.select(door);
   }
 }
