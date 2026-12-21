@@ -3,7 +3,7 @@
  * sends and turns taps into commands. It stores nothing and decides nothing:
  * the TV page checks every command itself.
  */
-import { findDoor, isFinished } from '../../core/game';
+import { findDoor, isFinished, unwrappedBy } from '../../core/game';
 import type { Config, Door, GameState, Player } from '../../core/types';
 import { ApiError, getConfig } from '../../net/api';
 import { createLink, type Link, type LinkStatus } from '../../net/link';
@@ -178,6 +178,7 @@ export class RemoteApp {
       variant: 'remote',
       config: this.config,
       gameRunning: (this.game?.history.length ?? 0) > 0,
+      unwrapped: (id) => (this.game ? unwrappedBy(this.game, id) : 0),
       onSaved: (config) => {
         this.closeSetup();
         this.applyConfig(config);

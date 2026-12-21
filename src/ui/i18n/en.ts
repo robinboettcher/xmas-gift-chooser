@@ -149,7 +149,7 @@ export const en: Messages = {
     photoNotSaved: 'A photo could not be saved.',
     saveFailed: 'Saving did not work. Please try again.',
     structuralText:
-      'You changed people or gifts. This starts a new calendar, and all opened doors are closed again.',
+      'Somebody who already unwrapped gifts was removed, or now has fewer gifts than they unwrapped. This starts a new calendar, and all opened doors are closed again.',
   },
 
   remote: {

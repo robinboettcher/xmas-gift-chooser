@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  adjustGame,
+  canAdjust,
   canOpen,
   closeReveal,
   closedDoors,
@@ -210,5 +212,123 @@ describe('helpers', () => {
         doors: game.doors.map((d) => (d.number === 1 ? { ...d, openedBy: playerId(9) } : d)),
       }),
     ).toBe(false);
+  });
+});
+
+describe('adjustGame', () => {
+  /** A calendar for three people with three gifts each, with `rounds` doors opened. */
+  function running(rounds: number): GameState {
+    let game = newGame(roster(3, 3, 3), seededRng(21));
+    const rng = seededRng(22);
+    for (let i = 0; i < rounds; i++) game = playRound(game, rng);
+    return game;
+  }
+
+  const opened = (state: GameState) => state.doors.filter((door) => door.openedBy !== undefined);
+
+  it('adds a door for a gift that turned up late and keeps every open door', () => {
+    const game = running(4);
+    const next = adjustGame(game, roster(3, 4, 3));
+    expect(next).not.toBeNull();
+    if (!next) return;
+    expect(next.doors.length).toBe(10);
+    expect(next.doors.slice(0, 9)).toEqual(game.doors);
+    expect(next.doors[9]).toEqual({ number: 10 });
+    expect(next.history).toEqual(game.history);
+    expect(remainingFor(next, playerId(2))).toBe(remainingFor(game, playerId(2)) + 1);
+    expect(isConsistent(next)).toBe(true);
+  });
+
+  it('takes surplus doors from the closed ones, highest number first', () => {
+    const game = running(4);
+    // everybody keeps only what they already unwrapped, at least one gift
+    const next = adjustGame(
+      game,
+      [1, 2, 3].map((n) => ({
+        id: playerId(n),
+        gifts: Math.max(1, unwrappedBy(game, playerId(n))),
+      })),
+    );
+    expect(next).not.toBeNull();
+    if (!next) return;
+    const total = next.roster.reduce((sum, r) => sum + r.gifts, 0);
+    expect(next.doors.length).toBe(total);
+    expect(opened(next)).toEqual(opened(game));
+    const gone = game.doors.filter((door) => !next.doors.some((d) => d.number === door.number));
+    expect(gone.length).toBeGreaterThan(0);
+    const stillClosed = next.doors.filter((door) => door.openedBy === undefined);
+    for (const door of gone) {
+      expect(door.openedBy).toBeUndefined();
+      expect(stillClosed.every((closed) => closed.number < door.number)).toBe(true);
+    }
+    expect(isConsistent(next)).toBe(true);
+  });
+
+  it('fills the lowest free numbers when doors come back', () => {
+    const smaller = adjustGame(running(2), roster(3, 3, 1));
+    expect(smaller).not.toBeNull();
+    if (!smaller) return;
+    const numbers = (state: GameState) =>
+      state.doors.map((door) => door.number).sort((a, b) => a - b);
+    const again = adjustGame(smaller, roster(3, 3, 3));
+    expect(again && numbers(again)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  });
+
+  it('lets a new person join and a person without opened gifts leave', () => {
+    let game = newGame(roster(2, 2, 2), seededRng(5));
+    game = closeReveal(openDoor(game, 1, noPhotos, () => 0)); // person 1 unwraps
+    expect(unwrappedBy(game, playerId(1))).toBe(1);
+    const next = adjustGame(game, [
+      { id: playerId(1), gifts: 2 },
+      { id: playerId(2), gifts: 2 },
+      { id: playerId(4), gifts: 3 },
+    ]);
+    expect(next?.roster.map((r) => r.id)).toEqual([playerId(1), playerId(2), playerId(4)]);
+    expect(next?.doors.length).toBe(7);
+    expect(next && isConsistent(next)).toBe(true);
+  });
+
+  it('refuses when somebody who already unwrapped is removed or gets too few gifts', () => {
+    const game = running(6);
+    const busy = [1, 2, 3].find((n) => unwrappedBy(game, playerId(n)) >= 2) ?? 1;
+    const others = [1, 2, 3].filter((n) => n !== busy).map((n) => ({ id: playerId(n), gifts: 3 }));
+    expect(canAdjust(game, others)).toBe(false);
+    expect(adjustGame(game, others)).toBeNull();
+    const tooFew = [...others, { id: playerId(busy), gifts: 1 }];
+    expect(canAdjust(game, tooFew)).toBe(false);
+    expect(adjustGame(game, tooFew)).toBeNull();
+    const exact = [...others, { id: playerId(busy), gifts: unwrappedBy(game, playerId(busy)) }];
+    expect(canAdjust(game, exact)).toBe(true);
+  });
+
+  it('keeps an open reveal and stays fair until the last door', () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const rng = seededRng(seed);
+      let game = newGame(roster(3, 3, 3), rng);
+      for (let i = 0; i < 4; i++) game = playRound(game, rng);
+      const door = randomClosedDoor(game, rng) as number;
+      game = openDoor(game, door, noPhotos, rng);
+      const grown = adjustGame(game, roster(5, 3, 4));
+      expect(grown?.reveal).toBe(door);
+      if (!grown) return;
+      const done = playAll(closeReveal(grown), rng);
+      expect(isConsistent(done)).toBe(true);
+      expect([1, 2, 3].map((n) => unwrappedBy(done, playerId(n)))).toEqual([5, 3, 4]);
+    }
+  });
+
+  it('can finish a calendar by removing its last closed doors', () => {
+    let game = newGame(roster(2, 2), seededRng(9));
+    const rng = seededRng(10);
+    for (let i = 0; i < 2; i++) game = playRound(game, rng);
+    const rest = [1, 2].map((n) => ({
+      id: playerId(n),
+      gifts: Math.max(1, unwrappedBy(game, playerId(n))),
+    }));
+    const next = adjustGame(game, rest);
+    expect(next).not.toBeNull();
+    if (next && rest.every((r) => r.gifts === unwrappedBy(game, r.id))) {
+      expect(isFinished(next)).toBe(true);
+    }
   });
 });

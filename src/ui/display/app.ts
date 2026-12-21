@@ -4,6 +4,7 @@
  * anything happens.
  */
 import {
+  adjustGame,
   canOpen,
   closeReveal,
   closedDoors,
@@ -15,6 +16,7 @@ import {
   randomClosedDoor,
   setSound,
   undo,
+  unwrappedBy,
 } from '../../core/game';
 import { clearGame, loadGame, saveGame } from '../../core/storage';
 import type { Config, GameState, Player } from '../../core/types';
@@ -190,10 +192,21 @@ export class DisplayApp {
   private syncGame(): boolean {
     if (!this.config) return false;
     let game = this.game ?? loadGame(localStorage);
-    if (game && !matchesRoster(game, this.config.players)) game = null;
+    const previous = game;
+    if (game && !matchesRoster(game, this.config.players)) {
+      // A gift turned up late or somebody joined: a calendar with open doors
+      // keeps them and only gains or loses closed doors. Without an open
+      // door a new calendar is just as good and has its numbers mixed again.
+      game = game.history.length > 0 ? adjustGame(game, this.config.players) : null;
+      if (game) {
+        saveGame(localStorage, game);
+        // the doors changed: a running show ends, an open reveal stays open
+        this.resetShow();
+      }
+    }
     const fresh = game === null;
     if (fresh) {
-      game = newGame(this.config.players, Math.random, this.game?.sound ?? true);
+      game = newGame(this.config.players, Math.random, previous?.sound ?? true);
       saveGame(localStorage, game);
       this.resetShow();
     }
@@ -238,6 +251,7 @@ export class DisplayApp {
       variant: 'display',
       config: this.config,
       gameRunning: running,
+      unwrapped: (id) => (this.game ? unwrappedBy(this.game, id) : 0),
       intro: remoteCard(this.publicHost, (m) =>
         firstRun ? m.display.setupOnPhone : m.common.remote,
       ),

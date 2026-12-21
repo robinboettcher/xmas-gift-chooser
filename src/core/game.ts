@@ -70,7 +70,53 @@ export function matchesRoster(state: GameState, players: readonly RosterEntry[])
   return players.every((p) => state.roster.some((r) => r.id === p.id && r.gifts === p.gifts));
 }
 
+/**
+ * True if a running calendar can take over these people and gift counts
+ * without closing a door: everybody who already unwrapped something is still
+ * there and has at least as many gifts as they unwrapped.
+ */
+export function canAdjust(state: GameState, players: readonly RosterEntry[]): boolean {
+  return state.roster.every((entry) => {
+    const unwrapped = unwrappedBy(state, entry.id);
+    if (unwrapped === 0) return true;
+    const player = players.find((p) => p.id === entry.id);
+    return player !== undefined && player.gifts >= unwrapped;
+  });
+}
+
 /* ---------- actions ---------- */
+
+/**
+ * Fits a running calendar to changed people or gift counts, for the gift
+ * that turns up late. Open doors stay exactly as they are. Missing doors are
+ * added at the end with the lowest free numbers, surplus doors are taken
+ * from the closed ones, highest number first. Returns null if the calendar
+ * cannot be kept, see `canAdjust`.
+ */
+export function adjustGame(state: GameState, players: readonly RosterEntry[]): GameState | null {
+  if (!canAdjust(state, players)) return null;
+  const total = players.reduce((sum, p) => sum + p.gifts, 0);
+  let doors = [...state.doors];
+
+  if (doors.length > total) {
+    const surplus = doors
+      .filter((door) => door.openedBy === undefined)
+      .map((door) => door.number)
+      .sort((a, b) => b - a)
+      .slice(0, doors.length - total);
+    doors = doors.filter((door) => !surplus.includes(door.number));
+  }
+  const taken = new Set(doors.map((door) => door.number));
+  for (let number = 1; doors.length < total; number++) {
+    if (!taken.has(number)) doors.push({ number });
+  }
+
+  return {
+    ...state,
+    roster: players.map(({ id, gifts }) => ({ id, gifts })),
+    doors,
+  };
+}
 
 export type OpenError = 'unknown-door' | 'already-open' | 'reveal-open';
 
@@ -156,9 +202,9 @@ export function isConsistent(state: GameState): boolean {
   if (state.doors.length !== total) return false;
   if (new Set(state.roster.map((r) => r.id)).size !== state.roster.length) return false;
 
-  const numbers = new Set(state.doors.map((door) => door.number));
-  if (numbers.size !== total) return false;
-  for (let n = 1; n <= total; n++) if (!numbers.has(n)) return false;
+  // numbers are unique, but not always 1..n: a calendar that lost a door
+  // during the evening keeps the numbers of its open doors
+  if (new Set(state.doors.map((door) => door.number)).size !== total) return false;
 
   const opened = state.doors.filter((door) => door.openedBy !== undefined);
   if (opened.length !== state.history.length) return false;

@@ -29,6 +29,8 @@ export interface SetupOptions {
   config: Config | null;
   /** a calendar is in progress on the TV */
   gameRunning: boolean;
+  /** gifts a person has already unwrapped in that calendar */
+  unwrapped(playerId: string): number;
   /** shown above the list, e.g. the QR code on the TV */
   intro?: HTMLElement | undefined;
   /** the configuration was saved */
@@ -96,13 +98,18 @@ export function createSetup(options: SetupOptions): SetupView {
     }
   }
 
-  /** People were added or removed, or a number of gifts changed. */
-  function isStructural(): boolean {
+  /**
+   * A running calendar keeps its open doors when people or gifts change, as
+   * long as everybody who already unwrapped something stays and keeps at
+   * least that many gifts. Otherwise saving starts a new calendar.
+   */
+  function needsNewCalendar(): boolean {
     if (!config) return true;
-    if (players.length !== config.players.length) return true;
-    return players.some((draft) => {
-      const saved = config?.players.find((p) => p.id === draft.id);
-      return !saved || saved.gifts !== draft.gifts;
+    return config.players.some((saved) => {
+      const unwrapped = options.unwrapped(saved.id);
+      if (unwrapped === 0) return false;
+      const draft = players.find((p) => p.id === saved.id);
+      return !draft || draft.gifts < unwrapped;
     });
   }
 
@@ -216,7 +223,7 @@ export function createSetup(options: SetupOptions): SetupView {
     if (!busy) {
       saveButton.textContent = !gameRunning
         ? t().setup.start
-        : isStructural()
+        : needsNewCalendar()
           ? t().setup.startNew
           : t().setup.save;
     }
@@ -542,7 +549,7 @@ export function createSetup(options: SetupOptions): SetupView {
       message.textContent = '';
       return;
     }
-    if (gameRunning && isStructural()) {
+    if (gameRunning && needsNewCalendar()) {
       const ok = await confirmDialog({
         title: t().game.newGameTitle,
         message: t().setup.structuralText,

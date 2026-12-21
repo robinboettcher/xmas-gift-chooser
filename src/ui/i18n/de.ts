@@ -169,7 +169,7 @@ export const de = {
     photoNotSaved: 'Ein Foto konnte nicht gespeichert werden.',
     saveFailed: 'Das Speichern hat nicht geklappt. Bitte noch einmal versuchen.',
     structuralText:
-      'Du hast Personen oder Geschenke geändert. Dafür beginnt ein neuer Kalender, alle geöffneten Türchen werden wieder geschlossen.',
+      'Jemand, der schon ausgepackt hat, wurde entfernt oder hat jetzt weniger Geschenke als bereits ausgepackt. Dafür beginnt ein neuer Kalender, alle geöffneten Türchen werden wieder geschlossen.',
   },
 
   remote: {
