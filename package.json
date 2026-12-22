@@ -1,6 +1,6 @@
 {
   "name": "xmas-gift-chooser",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "Gift draw for Christmas Eve: pick a parcel under the tree, open a door or start a reindeer race to reveal who unwraps the next present. Shown on a TV, controlled from any phone or tablet, runs locally and offline.",
   "private": true,
   "license": "MIT",
