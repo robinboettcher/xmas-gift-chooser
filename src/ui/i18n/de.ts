@@ -100,7 +100,8 @@ export const de = {
       'Frei gelost: Wer mehr Geschenke übrig hat, kommt eher dran, aber nie zweimal hintereinander.',
     roundsText:
       'Alle kommen einmal dran, bevor jemand wieder dran ist. Wer weniger ausgepackt hat, holt zuerst auf.',
-    betweenGifts: 'Beides lässt sich jederzeit ändern, die Darstellung zwischen zwei Geschenken.',
+    betweenGifts:
+      'Alles lässt sich jederzeit ändern: die Darstellung zwischen zwei Geschenken, die Aufgabe ab dem nächsten Geschenk.',
     nowDoors: 'Weiter mit den Türchen',
     nowRace: 'Weiter mit dem Rentier-Rennen',
     nowTree: 'Weiter unter dem Baum',
@@ -132,6 +133,50 @@ export const de = {
       `Geschenk ${number}: ${name} darf ein Geschenk auspacken`,
     undone: 'Das letzte Rennen zählt nicht',
     noneYet: 'Es ist noch kein Geschenk ausgepackt',
+  },
+
+  /** an optional question about Germany before the gift is unwrapped */
+  quiz: {
+    task: 'Aufgabe',
+    none: 'Keine',
+    question: 'Quizfrage',
+    noneText: 'Wer gelost wird, packt gleich aus.',
+    questionText:
+      'Wer gelost wird, bekommt erst eine Frage über Deutschland. Eine richtige Antwort bringt einen Stern, eine falsche kostet nichts.',
+    nowOn: 'Ab dem nächsten Geschenk mit Quizfrage',
+    nowOff: 'Ab dem nächsten Geschenk ohne Quizfrage',
+    eyebrow: (topic: string): string => `Erst die Frage · ${topic}`,
+    topics: {
+      geography: 'Geografie',
+      sights: 'Sehenswürdigkeiten',
+      history: 'Geschichte und Staat',
+      culture: 'Kultur',
+      food: 'Essen und Trinken',
+      sport: 'Sport',
+      language: 'Sprache',
+      christmas: 'Weihnachten und Bräuche',
+      nature: 'Natur',
+      invention: 'Erfindungen und Wirtschaft',
+      everyday: 'Alltag',
+    },
+    /** what a screen reader says for an answer button */
+    option: (key: number, answer: string): string => `Antwort ${key}: ${answer}`,
+    /** with the stars of the person, this one included: the list at the side is mostly hidden */
+    right: (stars: number): string =>
+      stars <= 1 ? 'Richtig! Das ist der erste Stern.' : `Richtig! Das ist Stern Nummer ${stars}.`,
+    wrong: (answer: string): string => `Leider nicht. Richtig ist: ${answer}`,
+    skip: 'Ohne Antwort weiter',
+    stars: (count: number): string =>
+      count === 1 ? '1 richtige Antwort' : `${count} richtige Antworten`,
+    /** below the greeting of the finale: who answered most questions right */
+    crown: (names: readonly string[], stars: number): string => {
+      const who =
+        names.length === 1
+          ? (names[0] ?? '')
+          : `${names.slice(0, -1).join(', ')} und ${names[names.length - 1] ?? ''}`;
+      const count = stars === 1 ? '1 richtige Antwort' : `${stars} richtige Antworten`;
+      return `Die Quizkrone geht an ${who}: ${names.length === 1 ? '' : 'je '}${count}`;
+    },
   },
 
   /** the parcels under the tree: the same sentences as for the doors of the calendar */

@@ -358,6 +358,54 @@ html.remote {
   text-wrap: balance;
 }
 
+/* with a quiz question the person steps back, so question and answers fit on one screen */
+.r-panel--quiz {
+  justify-content: flex-start;
+  gap: 0.5rem;
+}
+
+.r-panel--quiz .avatar--remote-hero {
+  width: min(26vw, 16dvh, 7rem);
+  margin: 0.25rem 0;
+  box-shadow:
+    0 0 0 0.15rem var(--night),
+    0 0 0 0.3rem var(--gold),
+    0 0.5rem 1.5rem rgb(0 0 0 / 0.5);
+}
+
+.r-panel--quiz .r-panel__name {
+  font-size: clamp(2rem, 9vw, 3.25rem);
+}
+
+.r-panel .quiz {
+  width: 100%;
+  max-width: 34rem;
+  margin-top: 0.5rem;
+  padding: 0.9em 0.8em 0.8em;
+  font-size: 1.15rem;
+  text-align: left;
+}
+
+/* on a phone the answers always stand below each other: large targets for a thumb */
+.r-panel .quiz__options {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5em;
+}
+
+.r-panel .quiz__option {
+  min-height: 3.25rem;
+  padding: 0.6em 0.75em;
+}
+
+.r-panel .quiz__eyebrow {
+  font-size: 0.68em;
+}
+
+.r-panel .quiz__question {
+  font-size: 1.15em;
+  line-height: 1.25;
+}
+
 .r-panel__eyebrow {
   color: var(--gold);
   font-size: 0.9rem;

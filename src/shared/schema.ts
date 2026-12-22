@@ -14,7 +14,8 @@ export const LIMITS = {
   /** maxPlayers * maxGifts */
   maxDoors: 120,
   jsonBodyBytes: 64 * 1024,
-  wsMessageBytes: 16 * 1024,
+  /** the largest calendar with photos, questions and answers needs about 17 KB */
+  wsMessageBytes: 32 * 1024,
   uploadBytes: 5 * 1024 * 1024,
   maxConnections: 20,
   photoEdge: 1200,
@@ -125,13 +126,22 @@ export type ConfigResponse = {
  * reindeer, or parcels under a Christmas tree.
  */
 const ModeSchema = v.picklist(['doors', 'race', 'tree']);
+/** How a new evening looks unless the party chooses otherwise: parcels under the tree. */
+export const DEFAULT_MODE: v.InferOutput<typeof ModeSchema> = 'tree';
 export const MODES = ModeSchema.options;
 export type Mode = v.InferOutput<typeof ModeSchema>;
+
+/** One of the three answers of a quiz question: 0 is the right one. */
+const AnswerSchema = v.picklist([0, 1, 2]);
 
 const DoorSchema = v.strictObject({
   number: DoorNumber,
   openedBy: v.optional(PlayerId),
   photo: v.optional(PhotoFile),
+  /** which quiz question came with this gift: its position in the order of the evening */
+  q: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(100_000))),
+  /** what was answered to it; missing while nobody answered */
+  a: v.optional(AnswerSchema),
 });
 export type Door = v.InferOutput<typeof DoorSchema>;
 
@@ -149,7 +159,11 @@ export const GameStateSchema = v.strictObject({
   /** door number whose large reveal is currently shown */
   reveal: v.optional(DoorNumber),
   sound: v.boolean(),
-  /** false hides how many gifts everybody has left, for more suspense; missing means shown */
+  /**
+   * false hides how many gifts everybody has left, for more suspense. A new
+   * game starts hidden. Missing means shown: games of older versions did not
+   * store their choice.
+   */
   counts: v.optional(v.boolean()),
   /**
    * People who were drawn for the door in `reveal` but passed, because they
@@ -160,8 +174,18 @@ export const GameStateSchema = v.strictObject({
   paused: v.optional(v.boolean()),
   /** true: everybody has a turn before anybody has the next one; missing means a free draw */
   rounds: v.optional(v.boolean()),
-  /** missing means the doors */
+  /** a new game stores its look; missing means the doors, from games of older versions */
   mode: v.optional(ModeSchema),
+  /** quiz questions before unwrapping; missing until the party switches them on once */
+  quiz: v.optional(
+    v.strictObject({
+      on: v.boolean(),
+      /** fixes the order of the questions for the evening */
+      seed: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(0xffff_ffff)),
+      /** questions shown so far; kept when a gift is taken back, so none returns early */
+      asked: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(100_000)),
+    }),
+  ),
 });
 export type GameState = v.InferOutput<typeof GameStateSchema>;
 
@@ -188,6 +212,10 @@ export const CommandSchema = v.variant('type', [
   v.strictObject({ type: v.literal('rounds'), on: v.boolean() }),
   /** changes how the draw is shown; the TV follows between two gifts */
   v.strictObject({ type: v.literal('mode'), mode: ModeSchema }),
+  /** a quiz question before unwrapping, or none; it applies from the next gift on */
+  v.strictObject({ type: v.literal('quiz'), on: v.boolean() }),
+  /** answers the question in the reveal: the position of the answer on screen */
+  v.strictObject({ type: v.literal('answer'), option: v.picklist([0, 1, 2]) }),
 ]);
 export type Command = v.InferOutput<typeof CommandSchema>;
 

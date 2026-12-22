@@ -24,7 +24,7 @@ Access
 Input
 
 - Every request body and every WebSocket message is checked against a schema. Unknown fields and message types are rejected, and the server relays nothing that does not match.
-- Limits: 64 KB per JSON body, 16 KB per WebSocket message, 20 WebSocket connections, rate limits for writes, uploads and messages.
+- Limits: 64 KB per JSON body, 32 KB per WebSocket message, 20 WebSocket connections, rate limits for writes, uploads and messages.
 - IDs and file names are created by the server. Names sent by a client are never used as paths; path parameters must match a strict pattern.
 
 Photos

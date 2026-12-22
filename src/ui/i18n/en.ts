@@ -77,7 +77,8 @@ export const en: Messages = {
       'A free draw: whoever has more gifts left is drawn more often, but never twice in a row.',
     roundsText:
       'Everybody has a turn before anybody has the next one. Whoever unwrapped less catches up first.',
-    betweenGifts: 'Both can change at any time, the look between two gifts.',
+    betweenGifts:
+      'Everything can change at any time: the look between two gifts, the task from the next gift on.',
     nowDoors: 'On with the doors',
     nowRace: 'On with the reindeer race',
     nowTree: 'On with the parcels under the tree',
@@ -103,6 +104,45 @@ export const en: Messages = {
     revealLabel: (number, name) => `Gift ${number}: ${name} gets to unwrap a gift`,
     undone: 'The last race does not count',
     noneYet: 'No gift is unwrapped yet',
+  },
+
+  quiz: {
+    task: 'Task',
+    none: 'None',
+    question: 'Quiz question',
+    noneText: 'Whoever is drawn unwraps right away.',
+    questionText:
+      'Whoever is drawn gets a question about Germany first. A right answer earns a star, a wrong one costs nothing.',
+    nowOn: 'With a quiz question from the next gift on',
+    nowOff: 'Without a quiz question from the next gift on',
+    eyebrow: (topic) => `First the question · ${topic}`,
+    topics: {
+      geography: 'Geography',
+      sights: 'Sights',
+      history: 'History and politics',
+      culture: 'Culture',
+      food: 'Food and drink',
+      sport: 'Sport',
+      language: 'Language',
+      christmas: 'Christmas and customs',
+      nature: 'Nature',
+      invention: 'Inventions and industry',
+      everyday: 'Everyday life',
+    },
+    option: (key, answer) => `Answer ${key}: ${answer}`,
+    right: (stars) =>
+      stars <= 1 ? 'Correct! That is the first star.' : `Correct! That is star number ${stars}.`,
+    wrong: (answer) => `Not quite. The right answer is: ${answer}`,
+    skip: 'Continue without an answer',
+    stars: (count) => (count === 1 ? '1 right answer' : `${count} right answers`),
+    crown: (names, stars) => {
+      const who =
+        names.length === 1
+          ? (names[0] ?? '')
+          : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1] ?? ''}`;
+      const count = stars === 1 ? '1 right answer' : `${stars} right answers`;
+      return `The quiz crown goes to ${who}: ${count}${names.length === 1 ? '' : ' each'}`;
+    },
   },
 
   tree: {

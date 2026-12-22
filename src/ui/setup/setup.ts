@@ -26,10 +26,11 @@ interface DraftPlayer {
   photos: DraftPhoto[];
 }
 
-/** How the evening is played: the look of the draw and its order. */
+/** How the evening is played: the look of the draw, its order and the task that comes with it. */
 export interface GameChoice {
   mode: Mode;
   rounds: boolean;
+  quiz: boolean;
 }
 
 export interface SetupOptions {
@@ -169,6 +170,7 @@ export function createSetup(options: SetupOptions): SetupView {
   const chooser = modeChoice({
     onMode: (mode) => choose({ ...choice, mode }),
     onRounds: (rounds) => choose({ ...choice, rounds }),
+    onQuiz: (quiz) => choose({ ...choice, quiz }),
   });
   chooser.render({ ...choice, canSwitchMode: true });
   const modeSection = h(

@@ -1,0 +1,180 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  answerQuestion,
+  closeReveal,
+  lastDrawn,
+  newGame,
+  openDoor,
+  randomClosedDoor,
+  setQuiz,
+} from '../../core/game';
+import { ANSWERS } from '../../core/quiz';
+import { roster, seededRng } from '../../core/testing';
+import type { GameState, Player } from '../../core/types';
+import { MESSAGES, setLanguage } from '../i18n';
+import { QUESTIONS, type Question } from './questions';
+import { answeredRight, crownText, quizView } from './view';
+
+const noPhotos = (): readonly string[] => [];
+const LANGUAGES = ['de', 'en'] as const;
+
+afterEach(() => {
+  setLanguage('en');
+});
+
+describe('the catalogue', () => {
+  it('holds enough questions for a long evening', () => {
+    expect(QUESTIONS.length).toBeGreaterThanOrEqual(150);
+  });
+
+  it('gives every question three different answers in both languages', () => {
+    for (const entry of QUESTIONS) {
+      for (const language of LANGUAGES) {
+        const { question, answers } = entry[language];
+        expect(question.trim(), question).toBe(question);
+        expect(question.length, question).toBeGreaterThan(10);
+        expect(answers, question).toHaveLength(ANSWERS);
+        expect(new Set(answers.map((a) => a.toLowerCase())).size, question).toBe(ANSWERS);
+        for (const answer of answers) {
+          expect(answer.trim(), question).toBe(answer);
+          expect(answer.length, question).toBeGreaterThan(0);
+        }
+      }
+    }
+  });
+
+  it('keeps questions and answers short enough for a phone and a TV', () => {
+    for (const entry of QUESTIONS) {
+      for (const language of LANGUAGES) {
+        const { question, answers } = entry[language];
+        expect(question.length, question).toBeLessThanOrEqual(100);
+        for (const answer of answers) expect(answer.length, answer).toBeLessThanOrEqual(40);
+      }
+    }
+  });
+
+  it('asks no question twice', () => {
+    for (const language of LANGUAGES) {
+      const questions = QUESTIONS.map((entry) => entry[language].question);
+      expect(new Set(questions).size).toBe(questions.length);
+    }
+  });
+
+  it('has a name for every topic in both languages', () => {
+    for (const entry of QUESTIONS) {
+      for (const language of LANGUAGES) {
+        expect(MESSAGES[language].quiz.topics[entry.topic], entry.topic).toBeTruthy();
+      }
+    }
+  });
+});
+
+describe('the question on screen', () => {
+  const catalogue: Question[] = [
+    {
+      topic: 'geography',
+      de: { question: 'Frage eins?', answers: ['richtig', 'falsch a', 'falsch b'] },
+      en: { question: 'Question one?', answers: ['right', 'wrong a', 'wrong b'] },
+    },
+  ];
+  const players: Player[] = roster(2, 2).map((entry, index) => ({
+    ...entry,
+    name: `Person ${index + 1}`,
+    photos: [],
+  }));
+
+  function revealWithQuestion(): GameState {
+    const rng = seededRng(3);
+    const game = setQuiz(newGame(roster(2, 2), rng), true, rng);
+    return openDoor(game, randomClosedDoor(game, rng) as number, noPhotos, rng);
+  }
+
+  it('is missing without the quiz', () => {
+    const rng = seededRng(1);
+    const game = newGame(roster(2, 2), rng);
+    const open = openDoor(game, randomClosedDoor(game, rng) as number, noPhotos, rng);
+    expect(quizView(open, open.reveal as number, catalogue)).toBeNull();
+  });
+
+  it('shows the question in the current language with mixed answers', () => {
+    const game = revealWithQuestion();
+    setLanguage('de');
+    const de = quizView(game, game.reveal as number, catalogue);
+    expect(de).toMatchObject({ question: 'Frage eins?', chosen: null, result: '' });
+    expect(de?.eyebrow).toBe('Erst die Frage · Geografie');
+    expect([...(de?.options ?? [])].sort()).toEqual(['falsch a', 'falsch b', 'richtig']);
+    expect(de?.options[de.right]).toBe('richtig');
+
+    setLanguage('en');
+    const en = quizView(game, game.reveal as number, catalogue);
+    expect(en?.question).toBe('Question one?');
+    // the answers keep their places when the language changes
+    expect(en?.right).toBe(de?.right);
+    expect(en?.options[en.right]).toBe('right');
+  });
+
+  it('tells a right answer from a wrong one', () => {
+    const game = revealWithQuestion();
+    const open = quizView(game, game.reveal as number, catalogue);
+    if (!open) throw new Error('no question');
+    expect(answeredRight(open)).toBe(false);
+
+    const right = answerQuestion(game, open.right);
+    const rightView = quizView(right, right.reveal as number, catalogue);
+    expect(rightView).toMatchObject({
+      chosen: open.right,
+      result: 'Correct! That is the first star.',
+    });
+    expect(answeredRight(rightView)).toBe(true);
+
+    const other = (open.right + 1) % ANSWERS;
+    const wrong = answerQuestion(game, other);
+    const wrongView = quizView(wrong, wrong.reveal as number, catalogue);
+    expect(wrongView).toMatchObject({
+      chosen: other,
+      right: open.right,
+      result: 'Not quite. The right answer is: right',
+    });
+    expect(answeredRight(wrongView)).toBe(false);
+  });
+
+  it('finds a question of the real catalogue for every gift of a long evening', () => {
+    const rng = seededRng(5);
+    let game = setQuiz(newGame(roster(8, 8, 8), rng), true, rng);
+    const seen = new Set<string>();
+    while (randomClosedDoor(game, rng) !== undefined) {
+      game = openDoor(game, randomClosedDoor(game, rng) as number, noPhotos, rng);
+      const view = quizView(game, game.reveal as number);
+      expect(view?.options).toHaveLength(ANSWERS);
+      seen.add(view?.question ?? '');
+      game = closeReveal(game);
+    }
+    expect(seen.size).toBe(24);
+  });
+
+  it('names who wears the quiz crown', () => {
+    const rng = seededRng(7);
+    let game = setQuiz(newGame(roster(2, 2), rng), true, rng);
+    expect(crownText(game, players)).toBe('');
+    while (randomClosedDoor(game, rng) !== undefined) {
+      game = openDoor(game, randomClosedDoor(game, rng) as number, noPhotos, rng);
+      const view = quizView(game, game.reveal as number, catalogue);
+      if (!view) throw new Error('no question');
+      // only the first person knows the answers
+      const first = lastDrawn(game) === players[0]?.id;
+      game = closeReveal(answerQuestion(game, first ? view.right : (view.right + 1) % ANSWERS));
+    }
+    expect(MESSAGES.en.quiz.right(2)).toBe('Correct! That is star number 2.');
+    expect(MESSAGES.de.quiz.right(1)).toBe('Richtig! Das ist der erste Stern.');
+    expect(MESSAGES.de.quiz.right(3)).toBe('Richtig! Das ist Stern Nummer 3.');
+    expect(crownText(game, players)).toBe('The quiz crown goes to Person 1: 2 right answers');
+    setLanguage('de');
+    expect(crownText(game, players)).toBe('Die Quizkrone geht an Person 1: 2 richtige Antworten');
+    expect(MESSAGES.de.quiz.crown(['Person 1', 'Person 2', 'Person 3'], 1)).toBe(
+      'Die Quizkrone geht an Person 1, Person 2 und Person 3: je 1 richtige Antwort',
+    );
+    expect(MESSAGES.en.quiz.crown(['Person 1', 'Person 2'], 3)).toBe(
+      'The quiz crown goes to Person 1 and Person 2: 3 right answers each',
+    );
+  });
+});

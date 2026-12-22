@@ -131,6 +131,26 @@
   display: none;
 }
 
+/*
+ * Before the first gift, while no phone is connected, the column stays for
+ * the hint with the QR code alone: no names, no counts.
+ */
+.game--secret.game--hint .stage {
+  grid-template-columns: minmax(0, 1fr) 28rem;
+}
+
+.game--secret.game--hint .sidebar {
+  display: flex;
+  justify-content: flex-start;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.game--secret.game--hint .sidebar > :not(.sidebar__extra) {
+  display: none;
+}
+
 .calendar-area {
   position: relative;
   min-width: 0;
@@ -514,6 +534,29 @@
   white-space: nowrap;
 }
 
+/* the name and, with the quiz, the right answers of the person */
+.player__top {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.player__stars {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  background: rgb(224 169 59 / 0.16);
+  color: var(--gold);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
 .player__meta {
   display: flex;
   align-items: center;
@@ -790,6 +833,49 @@
   line-height: 1.25;
 }
 
+/* with a quiz question the person steps back a little, so the question has room */
+.reveal__quiz {
+  flex: none;
+  width: min(100%, 86rem);
+  margin-top: 1.25rem;
+  font-size: 2.5rem;
+}
+
+.reveal--quiz .reveal__door {
+  margin-bottom: 1.4rem;
+  font-size: 1.6rem;
+}
+
+.reveal--quiz .reveal__hero {
+  width: 9.5rem;
+  height: 9.5rem;
+  margin-bottom: 0.9rem;
+}
+
+.reveal--quiz .reveal__name {
+  margin-bottom: 0.4rem;
+  font-size: 5.5rem;
+}
+
+.reveal--quiz .reveal__line {
+  font-size: 1.9rem;
+}
+
+.reveal--quiz .reveal__extra {
+  margin-top: 0.25rem;
+  font-size: 1.5rem;
+}
+
+.reveal--quiz .reveal__note {
+  margin-top: -0.4rem;
+  margin-bottom: 0.75rem;
+  font-size: 1.5rem;
+}
+
+.reveal--quiz .reveal__actions {
+  margin-top: 1.25rem;
+}
+
 .reveal__actions {
   display: flex;
   flex-wrap: wrap;
@@ -846,6 +932,16 @@
 .finale__text {
   color: var(--muted);
   font-size: 2.5rem;
+}
+
+/* who answered most quiz questions right */
+.finale__crown {
+  margin-top: 0.5rem;
+  color: var(--gold);
+  font-size: 2.25rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-wrap: balance;
 }
 
 .finale__actions {

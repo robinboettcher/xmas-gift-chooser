@@ -18,6 +18,8 @@ export class Finale {
     { class: 'finale__text' },
     tx((m) => m.game.allUnwrappedSentence),
   );
+  /** who answered most quiz questions right; hidden without the quiz */
+  private readonly crown = h('p', { class: 'finale__crown', hidden: true });
   private readonly actions: HTMLElement;
   private stops: (() => void)[] = [];
   private timeline: gsap.core.Timeline | null = null;
@@ -47,7 +49,7 @@ export class Finale {
       'div',
       { class: 'finale', hidden: true },
       h('div', { class: 'finale__scrim' }),
-      h('div', { class: 'finale__content' }, this.title, this.text, this.actions),
+      h('div', { class: 'finale__content' }, this.title, this.text, this.crown, this.actions),
     );
   }
 
@@ -69,8 +71,15 @@ export class Finale {
     }
   }
 
-  show(animate: boolean): void {
+  /** Writes the line about the quiz, also again after the language changed. */
+  setCrown(crown: string): void {
+    this.crown.textContent = crown;
+    this.crown.hidden = crown === '';
+  }
+
+  show(animate: boolean, crown = ''): void {
     this.hide();
+    this.setCrown(crown);
     this.el.hidden = false;
     if (!animate) return;
 
@@ -108,7 +117,7 @@ export class Finale {
         0.3,
       )
       .fromTo(
-        [this.text, this.actions],
+        [this.text, this.crown, this.actions],
         { opacity: 0, y: 30 },
         { opacity: 1, y: 0, duration: 0.7, ease: SMOOTH.ease, stagger: 0.15 },
         '-=0.3',
@@ -120,7 +129,9 @@ export class Finale {
     this.timeline = null;
     this.stops.forEach((stop) => stop());
     this.stops = [];
-    gsap.set([this.el, this.text, this.actions, ...this.letters], { clearProps: 'all' });
+    gsap.set([this.el, this.text, this.crown, this.actions, ...this.letters], {
+      clearProps: 'all',
+    });
     this.el.hidden = true;
   }
 }

@@ -20,6 +20,7 @@
   <a href="#quick-start">Quick start</a> ·
   <a href="#how-to-play">How to play</a> ·
   <a href="#game-modes">Game modes</a> ·
+  <a href="#the-quiz-question">Quiz</a> ·
   <a href="#troubleshooting">Troubleshooting</a>
 </p>
 
@@ -27,7 +28,7 @@
   <img src="docs/demo.gif" alt="A parcel under the tree is picked, opens with a small show and reveals who unwraps the next present" width="720">
 </p>
 
-Every gift is a door of a calendar, a parcel under the tree or a reindeer race on the TV. Opening it reveals a name, and that person unwraps a present. The app runs on a laptop next to the TV, is controlled from any phone or tablet in the room, and draws fairly: everybody gets exactly their gifts.
+Every gift is a parcel under the tree, a door of a calendar or a reindeer race on the TV. Opening it reveals a name, and that person unwraps a present, after a quiz question if you like. The app runs on a laptop next to the TV, is controlled from any phone or tablet in the room, and draws fairly: everybody gets exactly their gifts.
 
 ## Start it with one command
 
@@ -52,7 +53,7 @@ Then open <http://localhost:8080> on the laptop next to the TV. The [quick start
 - [Requirements](#requirements)
 - [Quick start](#quick-start): [the image](#the-image) · [with Docker Compose](#with-docker-compose) · [without Compose](#without-compose) · [first steps](#first-steps)
 - [Configuration](#configuration)
-- [How to play](#how-to-play): [game modes](#game-modes) · [without a phone](#without-a-phone)
+- [How to play](#how-to-play): [game modes](#game-modes) · [the quiz question](#the-quiz-question) · [without a phone](#without-a-phone)
 - [Tips for the evening](#tips-for-the-evening)
 - [Troubleshooting](#troubleshooting)
 - [Security and privacy](#security-and-privacy)
@@ -85,17 +86,22 @@ Three looks for the same draw. They can change in the middle of the evening, and
 
 <table>
   <tr>
-    <td width="40%" align="center">
+    <td width="28%" align="center">
       <img src="docs/screenshot-reveal.jpg" alt="A door has opened and shows who is next"><br>
       <b>The reveal</b><br>
       Large enough to read from the sofa.
     </td>
-    <td width="40%" align="center">
-      <img src="docs/screenshot-setup.jpg" alt="The setup page with the choice of look and order"><br>
+    <td width="28%" align="center">
+      <img src="docs/screenshot-quiz.jpg" alt="Below the name of the person a quiz question with three answers"><br>
+      <b>The quiz question</b><br>
+      Optional: a question about Germany before unwrapping.
+    </td>
+    <td width="28%" align="center">
+      <img src="docs/screenshot-setup.jpg" alt="The setup page with the choice of look, order and task"><br>
       <b>The setup</b><br>
       People, gifts, photos and how to play. No files to edit.
     </td>
-    <td width="20%" align="center">
+    <td width="16%" align="center">
       <img src="docs/screenshot-remote.png" alt="The remote control page on a phone" width="150"><br>
       <b>The remote</b><br>
       In the browser of any phone.
@@ -114,12 +120,19 @@ The app speaks English and German. The pictures show the built-in sample data.
 - Two orders: by chance, or in **rounds**, where everybody has a turn before somebody is up again.
 - Somebody is not in the room when their name comes up? **Skip** draws again for somebody else, and the person keeps their gift for later.
 
+**🧠 A quiz question, if you like**
+
+- Whoever is drawn answers a general knowledge question about Germany before unwrapping: three answers, on the TV, the keyboard or any phone.
+- More than 200 questions in German and English: geography, history, culture, food, sport, language and Christmas customs. None comes twice in an evening.
+- A right answer earns a star, a wrong one costs nothing. The finale names who collected the most.
+- Off by default. Switch it on in the setup or at any time during the evening.
+
 **✨ A small show for every gift**
 
-- Three looks, chosen in the setup and switchable during the evening: the calendar with **doors**, the **reindeer race**, and the **parcels under the tree**.
+- Three looks, chosen in the setup and switchable during the evening: the **parcels under the tree**, the calendar with **doors**, and the **reindeer race**.
 - Light, particles and sound. Looks and tunes change from gift to gift, the last gift gets a longer moment, and a finale closes the evening.
 - Optional photos. With several photos per person, the app shows a different one each time.
-- For more suspense, the list that shows how many gifts everybody has left can be hidden.
+- For suspense, nobody sees how many gifts everybody has left. The list is one key away.
 
 **🛋️ Made for the evening**
 
@@ -202,7 +215,7 @@ The `docker run` or `podman run` command at the [top of this page](#start-it-wit
 1. On the laptop, open <http://localhost:8080> and switch to full screen (press `F`).
 2. Connect a phone or tablet: enter the address of the laptop in the box on the page (see [Finding the address of the laptop](#finding-the-address-of-the-laptop)) and scan the QR code that appears.
 3. Enter the people, the number of gifts for each of them and, if you like, photos.
-4. Under **How do you play?** (**Wie wird gespielt?**) on the same page, choose the look and the order of the draw. Both can still change later, see [Game modes](#game-modes).
+4. Under **How do you play?** (**Wie wird gespielt?**) on the same page, choose the look, the order of the draw and whether a quiz question comes first. Without a choice the gifts lie under the tree, the order is random and there is no question. Everything can still change later, see [Game modes](#game-modes).
 5. Press **Start calendar** (**Kalender starten**).
 
 To try it first, press **Load sample data** (**Beispieldaten laden**) on the empty setup page. It fills in six sample people.
@@ -258,38 +271,40 @@ Every device starts in the language of its browser: German for German browsers, 
 
 ## How to play
 
-The names of buttons are given in English, with the German ones in brackets. The steps describe the calendar with doors. Under the tree they are the same with parcels (**Päckchen**) in place of doors, and the [reindeer race](#game-modes) needs no picking at all.
+The names of buttons are given in English, with the German ones in brackets. The steps describe the parcels under the tree, the look a new evening starts with. In the calendar they are the same with doors (**Türchen**) in place of parcels, and the [reindeer race](#game-modes) needs no picking at all.
 
-1. Somebody picks a door. On the phone, tap a door and then **Open door …** (**Türchen … öffnen**). A single tap never opens a door.
-2. The door opens on the TV and shows who unwraps a present now.
-3. Press **Next** (**Weiter**). The person who was just drawn picks the next door.
-4. After the last door the app says "Merry Christmas!" ("Frohe Weihnachten!"). **New calendar** (**Neuer Kalender**) starts over with new doors.
+1. Somebody picks a parcel. On the phone, tap a parcel and then **Open parcel …** (**Päckchen … öffnen**). A single tap never opens a parcel.
+2. The parcel opens on the TV and shows who unwraps a present now. With the [quiz](#the-quiz-question) switched on, a question for that person follows.
+3. Press **Next** (**Weiter**). The person who was just drawn picks the next parcel.
+4. After the last parcel the app says "Merry Christmas!" ("Frohe Weihnachten!"). **New calendar** (**Neuer Kalender**) starts over with new parcels.
 
-The menu (`···`) on the remote offers a random door, undo, the game mode, a break, the list of people, a new calendar, hiding the list of gifts and the other language. Undo takes back the last door, as often as you like, also while a door is opening.
+The menu (`···`) on the remote offers a random parcel, undo, the game mode, a break, the list of people, a new calendar, showing the list of gifts and the other language. Undo takes back the last parcel, as often as you like, also while a parcel is opening.
 
-If the person who was drawn is not in the room, press **Skip** (**Aussetzen**) instead of **Next**, or the key `S` or `A`. The door is drawn again among the others, and the person keeps the gift for a later door. The button disappears when nobody else has a gift left.
+If the person who was drawn is not in the room, press **Skip** (**Aussetzen**) instead of **Next**, or the key `S` or `A`. The parcel is drawn again among the others, and the person keeps the gift for a later one. The button disappears when nobody else has a gift left.
 
-For dinner, choose **Break** (**Pause**): the pause symbol at the top of the TV, the key `P` or the menu of the remote. A calm picture covers the calendar until somebody presses **Continue** (**Weiter spielen**). A break starts between two doors, not while a name is shown.
+For dinner, choose **Break** (**Pause**): the pause symbol at the top of the TV, the key `P` or the menu of the remote. A calm picture covers the scene until somebody presses **Continue** (**Weiter spielen**). A break starts between two gifts, not while a name is shown.
 
-People, gift counts and photos can be changed during the evening, and the open doors stay open. A gift that turns up late gets a new door at the end of the calendar; a gift that was counted twice takes a closed door away. Only removing somebody who already unwrapped a gift, or giving them fewer gifts than they unwrapped, starts a new calendar, after a confirmation.
+People, gift counts and photos can be changed during the evening, and what is open stays open. A gift that turns up late gets a new parcel; a gift that was counted twice takes a closed one away. Only removing somebody who already unwrapped a gift, or giving them fewer gifts than they unwrapped, starts a new calendar, after a confirmation.
 
-For more suspense, hide the list of gifts: with the button in the top corner of the list on the TV, the key `L` or the menu of the remote. The TV then shows neither the list at the side nor how many gifts are left for the person who was just drawn. A button in the bar at the top of the TV brings the list back.
+For suspense, the TV does not show how many gifts everybody has left, so nobody can count along. To see it, show the list of gifts: with the button in the bar at the top of the TV, the key `L` or the menu of the remote. The TV then shows the list at the side and, below a name, how many gifts are left for that person. The button in the top corner of the list hides it again. A new calendar keeps the choice.
 
 ### Game modes
 
-The game mode is two switches: how the draw looks, and in which order people are drawn.
+The game mode is three switches: how the draw looks, in which order people are drawn, and whether a task comes with the gift. A new evening starts with the first choice of each.
 
 | Switch                      | Choice                                 | What happens                                                                                                                                     |
 | --------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Look** (**Darstellung**)  | **Doors** (**Türchen**)                | The calendar: somebody picks a door, and it shows who is next.                                                                                   |
+| **Look** (**Darstellung**)  | **Under the tree** (**Unterm Baum**)   | One parcel per gift lies under a Christmas tree. Somebody picks a parcel, the bow comes off, and the name rises out of the box.                  |
+|                             | **Doors** (**Türchen**)                | The calendar: somebody picks a door, and it shows who is next.                                                                                   |
 |                             | **Reindeer race** (**Rentier-Rennen**) | Everybody with a gift left has a reindeer at the start. **Start the race** (**Rennen starten**) sends them off, and whose reindeer wins unwraps. |
-|                             | **Under the tree** (**Unterm Baum**)   | One parcel per gift lies under a Christmas tree. Somebody picks a parcel, the bow comes off, and the name rises out of the box.                  |
 | **Order** (**Reihenfolge**) | **Random** (**Zufall**)                | A free draw. Who has more gifts left is drawn more often, but never twice in a row unless it cannot be avoided.                                  |
 |                             | **Rounds** (**Runden**)                | Everybody has a turn before somebody is up again. Within a round the order is drawn.                                                             |
+| **Task** (**Aufgabe**)      | **None** (**Keine**)                   | Whoever is drawn unwraps right away.                                                                                                             |
+|                             | **Quiz question** (**Quizfrage**)      | Whoever is drawn gets a question about Germany first, see [The quiz question](#the-quiz-question).                                               |
 
 **Where to choose.** Before the game starts, on the setup page under **How do you play?** (**Wie wird gespielt?**), right below the people. During the evening in the same place, or under **Game mode** (**Spielart**): the flag at the top of the TV, the key `M` or the menu of the remote.
 
-**Changing during the evening.** Nothing is lost. The order changes at any time and applies from the next gift. The look changes between two gifts; chosen while a name is on screen, it follows after that gift. What was unwrapped in one look shows up in the others: gifts from a race are open doors in the calendar and open boxes under the tree. A new calendar keeps both choices.
+**Changing during the evening.** Nothing is lost. The order and the task change at any time and apply from the next gift. The look changes between two gifts; chosen while a name is on screen, it follows after that gift. What was unwrapped in one look shows up in the others: gifts from a race are open doors in the calendar and open boxes under the tree. A new calendar keeps all three choices.
 
 <details>
 <summary>Good to know about rounds, the race and the setup on a phone</summary>
@@ -299,6 +314,19 @@ The game mode is two switches: how the draw looks, and in which order people are
 - **The game lives in the TV page.** A game mode chosen in the setup on a phone reaches the TV page while it is open on the laptop. If it was closed at that moment, choose again under **Game mode**.
 
 </details>
+
+### The quiz question
+
+With **Quiz question** (**Quizfrage**) switched on, the name comes with a general knowledge question about Germany and three answers.
+
+- **Answering.** Tap an answer on the remote, click it on the TV page or press `1`, `2` or `3`. The first answer counts.
+- **Right or wrong.** A right answer earns a star. A wrong one shows the right answer and costs nothing: the gift is unwrapped either way.
+- **No answer.** As long as nobody answered, **Next** reads **Continue without an answer** (**Ohne Antwort weiter**). Nobody has to answer.
+- **Stars.** The list of gifts shows the stars of everybody, and the finale names who answered the most questions right.
+- **Skip and undo.** Whoever steps in for somebody who is not in the room gets a new question. Undo takes the answer and its star back.
+- **The questions.** More than 200, in German and English, about geography, history, culture, food, sport, language and Christmas customs. No question comes twice in an evening, also across several calendars.
+
+The questions are one readable file, [`src/ui/quiz/questions.ts`](src/ui/quiz/questions.ts): the first answer of each entry is the right one. Whoever builds the image themselves can add their own there.
 
 ### Without a phone
 
@@ -314,6 +342,7 @@ If the Wi-Fi gives up, the laptop is enough:
 | `Esc` or `Backspace`      | remove the marker                        |
 | `Z` or `R`                | open a random door or parcel             |
 | `S` or `A`                | skip: draw again for somebody else       |
+| `1`, `2`, `3`             | answer the quiz question                 |
 | `P`                       | start or end a break                     |
 | `U`                       | undo                                     |
 | `F`                       | full screen on and off                   |
