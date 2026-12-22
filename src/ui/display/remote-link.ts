@@ -64,7 +64,6 @@ function readableAddress(host: string): (Node | string)[] {
 export function remoteCard(
   publicHost: string | null,
   pickTitle: (messages: Messages) => string,
-  compact = false,
 ): HTMLElement {
   const body = h('div', { class: 'remote-card__body' });
   const footer = h('div', { class: 'remote-card__footer' });
@@ -80,7 +79,7 @@ export function remoteCard(
    */
   function renderFooter(): void {
     window.clearTimeout(helpTimer);
-    if (shownUrl === null || compact) {
+    if (shownUrl === null) {
       replace(footer);
       return;
     }
@@ -140,7 +139,7 @@ export function remoteCard(
     renderFooter();
   };
   // the small card has no footer, so it has nothing to keep up to date
-  if (!compact) watchers.add(onRemotes);
+  watchers.add(onRemotes);
 
   function render(): void {
     const words = t().remoteCard;
@@ -199,18 +198,6 @@ export function remoteCard(
     shownUrl = host === null ? null : remoteUrl(host);
     renderFooter();
 
-    if (host === null && compact) {
-      replace(
-        body,
-        h(
-          'div',
-          { class: 'remote-card__text' },
-          h('h2', { class: 'remote-card__title' }, title),
-          h('p', { class: 'remote-card__url' }, words.clickPhone),
-        ),
-      );
-      return;
-    }
     if (host === null) {
       replace(
         body,
@@ -236,7 +223,7 @@ export function remoteCard(
         h('p', {}, words.scan),
         h('p', { class: 'remote-card__url' }, ...readableAddress(host)),
         // an address typed in by hand can be corrected
-        fixed === null && !compact ? form : null,
+        fixed === null ? form : null,
       ),
     );
   }

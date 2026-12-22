@@ -100,7 +100,6 @@ export class DisplayApp {
   private selected: number | null = null;
   private opening: number | null = null;
   private typed = '';
-  private remotes = 0;
   private view: 'loading' | 'pin' | 'setup' | 'game' = 'loading';
   /** counts shows, so a finished animation can tell whether it was overtaken */
   private showId = 0;
@@ -512,33 +511,6 @@ export class DisplayApp {
   private renderSidebar(): void {
     if (!this.game) return;
     this.sidebar.render(this.players, beforeReveal(this.game));
-    this.renderRemoteHint();
-  }
-
-  /**
-   * On the start screen the sidebar shows how to connect a phone, if there
-   * is room. With the list of gifts hidden, the hint stands there alone and
-   * the column goes away with it.
-   */
-  private renderRemoteHint(): void {
-    const game = this.game;
-    const start = game !== null && !hasStarted(game) && this.remotes === 0;
-    const alone = game !== null && !showsCounts(game);
-    const shown = this.sidebar.extra.childElementCount > 0;
-    // Alone, the hint takes its column along when it leaves and the scene
-    // grows wider. In the middle of a show that would move what is flying,
-    // so it waits until the gift is done.
-    if (shown && !start && alone && this.phase !== 'idle' && this.phase !== 'finale') return;
-    if (start && (alone || this.players.length <= 6)) {
-      replace(
-        this.sidebar.extra,
-        remoteCard(this.publicHost, (m) => m.common.remote, true),
-      );
-    } else {
-      replace(this.sidebar.extra);
-    }
-    this.gameEl.classList.toggle('game--hint', this.sidebar.extra.childElementCount > 0);
-    this.sidebar.placeHighlight(false);
   }
 
   private readonly photosOf: PhotosOf = (id) => this.players.find((p) => p.id === id)?.photos ?? [];
@@ -892,10 +864,7 @@ export class DisplayApp {
     } else if (message.type === 'language') {
       setLanguage(message.language);
     } else if (message.type === 'presence') {
-      const changed = message.remotes !== this.remotes;
-      this.remotes = message.remotes;
       setRemoteCount(message.remotes);
-      if (changed && this.view === 'game') this.renderRemoteHint();
     } else {
       this.handle(message);
     }
@@ -1068,7 +1037,6 @@ export class DisplayApp {
         // a hidden list has no gift box that could dissolve
         this.sidebar.unwrap(this.players, closed, winner, animate && showsCounts(closed));
       }
-      this.renderRemoteHint();
     });
     if (id !== this.showId) return;
     // names or photos that changed during the show reach the doors now
@@ -1084,8 +1052,6 @@ export class DisplayApp {
     }
     this.renderStatus();
     this.renderChoice();
-    // the hint for the phone could not leave in the middle of the show
-    this.renderRemoteHint();
     this.broadcast();
     this.grantWish();
   }

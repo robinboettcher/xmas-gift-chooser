@@ -131,26 +131,6 @@
   display: none;
 }
 
-/*
- * Before the first gift, while no phone is connected, the column stays for
- * the hint with the QR code alone: no names, no counts.
- */
-.game--secret.game--hint .stage {
-  grid-template-columns: minmax(0, 1fr) 28rem;
-}
-
-.game--secret.game--hint .sidebar {
-  display: flex;
-  justify-content: flex-start;
-  padding: 0;
-  background: none;
-  box-shadow: none;
-}
-
-.game--secret.game--hint .sidebar > :not(.sidebar__extra) {
-  display: none;
-}
-
 .calendar-area {
   position: relative;
   min-width: 0;
@@ -630,34 +610,6 @@
   font-size: 1.75rem;
   line-height: 1.2;
   text-align: center;
-}
-
-.sidebar__extra:empty {
-  display: none;
-}
-
-.sidebar .remote-card {
-  padding: 0.75rem;
-  border-radius: 1rem;
-  background: var(--recess);
-  font-size: 1.75rem;
-}
-
-.sidebar .remote-card__qr {
-  width: 8.5rem;
-}
-
-.sidebar .remote-card__title {
-  font-size: 1em;
-}
-
-.sidebar .remote-card__text > p:not(.remote-card__url) {
-  display: none;
-}
-
-.sidebar .remote-card__url {
-  font-weight: 500;
-  line-height: 1.15;
 }
 
 /* ---------- particles ---------- */
