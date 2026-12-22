@@ -184,7 +184,6 @@ export const en: Messages = {
     hintBefore: 'How to find it on Windows: open the Command Prompt, type ',
     hintAfter: ' and read the IPv4 address.',
     invalid: 'Please enter the address of the laptop, for example 192.168.0.42',
-    clickPhone: 'To connect, click the phone symbol at the top.',
     needsAddress:
       'For a phone or tablet to find the laptop, its address on the Wi-Fi is needed once.',
     qrLabel: (url) => `QR code for ${url}`,

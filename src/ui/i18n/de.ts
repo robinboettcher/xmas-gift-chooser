@@ -231,7 +231,6 @@ export const de = {
     hintBefore: 'So findest du sie unter Windows: Eingabeaufforderung öffnen, ',
     hintAfter: ' eintippen und die IPv4-Adresse ablesen.',
     invalid: 'Bitte die Adresse des Laptops eintragen, zum Beispiel 192.168.0.42',
-    clickPhone: 'Zum Verbinden oben auf das Telefon-Symbol klicken.',
     needsAddress:
       'Damit Handy oder Tablet den Laptop finden, braucht es einmal seine Adresse im WLAN.',
     qrLabel: (url: string): string => `QR-Code für ${url}`,

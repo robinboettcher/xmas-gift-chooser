@@ -16,7 +16,6 @@ export class Sidebar {
   private readonly highlight = h('div', { class: 'sidebar__highlight', 'aria-hidden': 'true' });
   private readonly list = h('ul', { class: 'sidebar__list' });
   private readonly progress = h('p', { class: 'sidebar__progress' });
-  readonly extra = h('div', { class: 'sidebar__extra' });
   private readonly rows = new Map<string, HTMLElement>();
   private active: string | undefined;
 
@@ -52,7 +51,6 @@ export class Sidebar {
           hide,
         ),
         h('div', { class: 'sidebar__people' }, this.highlight, this.list),
-        this.extra,
         this.progress,
       ),
       { 'aria-label': (m) => m.common.players },
