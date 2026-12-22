@@ -113,9 +113,12 @@ export const en: Messages = {
     noneText: 'Whoever is drawn unwraps right away.',
     questionText:
       'Whoever is drawn gets a question about Germany first. A right answer earns a star, a wrong one costs nothing.',
+    questionTextOwn:
+      'Whoever is drawn gets one of your own questions first. A right answer earns a star, a wrong one costs nothing.',
     nowOn: 'With a quiz question from the next gift on',
     nowOff: 'Without a quiz question from the next gift on',
     eyebrow: (topic) => `First the question · ${topic}`,
+    first: 'First the question',
     topics: {
       geography: 'Geography',
       sights: 'Sights',
@@ -212,6 +215,42 @@ export const en: Messages = {
     wrong: 'That PIN is not correct.',
   },
 
+  questions: {
+    title: 'Quiz questions',
+    builtIn: (count) => `The ${count} built-in questions about Germany are asked.`,
+    own: (count) =>
+      count === 1
+        ? 'Your own question is asked instead of the built-in ones.'
+        : `Your ${count} own questions are asked instead of the built-in ones.`,
+    hint: 'Your own questions come from a file with one question per line: question, right answer, wrong answer, wrong answer. A spreadsheet saved as CSV works just as well. The template shows what it looks like.',
+    upload: 'Upload your own questions',
+    replace: 'Upload another file',
+    template: 'Download a template',
+    templateFile: 'quiz-questions-template.csv',
+    remove: 'Remove your own questions',
+    removeTitle: 'Remove your own questions?',
+    removeText: 'After that the built-in questions about Germany are asked again.',
+    uploading: 'Uploading questions …',
+    saved: (count) =>
+      count === 1
+        ? 'One question of your own is saved.'
+        : `${count} questions of your own are saved.`,
+    removed: 'Your own questions are removed.',
+    notUsed: 'The file was not used:',
+    failed: 'The upload did not work. Please try again.',
+    columns: (line, found) =>
+      `Line ${line}: four fields are expected (question, right answer, two wrong answers), found ${found}.`,
+    questionLength: (line, max) => `Line ${line}: the question is longer than ${max} characters.`,
+    answerLength: (line, max) => `Line ${line}: an answer is longer than ${max} characters.`,
+    sameAnswers: (line) => `Line ${line}: two answers are the same.`,
+    tooMany: (max) => `The file holds more than ${max} questions.`,
+    empty: 'The file holds no questions.',
+    tooLarge: 'The file is too large.',
+    unreadable: 'The file could not be read.',
+    notText: 'This is not a text file. Please save a spreadsheet as CSV and upload that file.',
+    more: (count) => (count === 1 ? '… and one more line.' : `… and ${count} more lines.`),
+  },
+
   setup: {
     language: 'Language',
     title: 'Who is celebrating?',
@@ -256,7 +295,8 @@ export const en: Messages = {
     samplesText: 'Your current entries will be replaced.',
     replace: 'Replace',
     resetTitle: 'Reset everything?',
-    resetText: 'All people, all photos and the calendar in progress will be deleted.',
+    resetText:
+      'All people, all photos, your own quiz questions and the calendar in progress will be deleted.',
     deleteAll: 'Delete everything',
     deleting: 'Deleting …',
     saving: 'Saving …',

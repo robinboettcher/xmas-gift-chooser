@@ -258,8 +258,9 @@
   margin-right: auto;
 }
 
-/* how the evening is played: the look of the draw and its order */
-.setup__mode {
+/* how the evening is played: the look of the draw and its order; below it the quiz questions */
+.setup__mode,
+.setup__questions {
   margin-top: 2em;
   padding: 1.1em 1.25em 1.25em;
   border-radius: 1.1em;
@@ -324,7 +325,8 @@
 
 .setup.is-busy .setup__people,
 .setup.is-busy .setup__below,
-.setup.is-busy .setup__mode {
+.setup.is-busy .setup__mode,
+.setup.is-busy .setup__questions {
   pointer-events: none;
   opacity: 0.6;
 }
@@ -346,5 +348,58 @@
   .setup__footer {
     background: var(--night);
     backdrop-filter: none;
+  }
+}
+
+/* ---------- the party's own quiz questions ---------- */
+
+.questions__status {
+  margin-top: 0.9em;
+  font-weight: 700;
+}
+
+.questions__hint {
+  margin-top: 0.35em;
+  max-width: 44em;
+  color: var(--muted);
+}
+
+.questions__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5em;
+  margin-top: 1em;
+}
+
+.questions__note,
+.questions__problems {
+  margin-top: 0.9em;
+  font-size: 0.95em;
+}
+
+.questions__note:empty,
+.questions__problems:empty {
+  display: none;
+}
+
+.questions__note {
+  color: var(--gold);
+}
+
+.questions__problems {
+  color: var(--danger);
+}
+
+.questions__problems ul {
+  margin: 0.35em 0;
+  padding-left: 1.2em;
+  list-style: disc;
+}
+
+@media (max-width: 640px) {
+  .setup--remote .questions__actions .button {
+    width: 100%;
+    white-space: normal;
   }
 }

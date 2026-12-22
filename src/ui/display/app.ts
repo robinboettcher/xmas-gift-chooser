@@ -47,6 +47,7 @@ import { h, prefersReducedMotion, replace } from '../dom';
 import { onLanguage, setLanguage, t, tx } from '../i18n';
 import { modeChoice } from '../mode-choice';
 import { pinScreen } from '../pin';
+import { setOwnQuestions } from '../quiz/catalogue';
 import { answeredRight, crownText, quizView } from '../quiz/view';
 import { createSetup, type SetupView } from '../setup/setup';
 import {
@@ -257,6 +258,7 @@ export class DisplayApp {
       const response = await getConfig();
       this.publicHost = response.publicHost;
       if (response.language !== null) setLanguage(response.language);
+      if (setOwnQuestions(response.questions)) this.questionsChanged();
       this.applyConfig(response.config);
     } catch (error) {
       if (error instanceof ApiError && error.pinRequired) {
@@ -268,6 +270,17 @@ export class DisplayApp {
       window.clearTimeout(this.configTimer);
       this.configTimer = window.setTimeout(() => void this.loadConfig(), RETRY_MS);
     }
+  }
+
+  /**
+   * The party's own quiz questions arrived, were replaced or removed: a
+   * question that is on screen is written again, so that the TV and the
+   * phones, which read the same list, show the same one.
+   */
+  private questionsChanged(): void {
+    this.setup?.questionsChanged();
+    this.renderChoice();
+    if (this.game) this.renderCounts(this.game);
   }
 
   private showPin(): void {
@@ -430,6 +443,7 @@ export class DisplayApp {
         this.applyConfig(null);
       },
       onPinRequired: () => this.showPin(),
+      onQuestionsChanged: () => this.questionsChanged(),
     });
     replace(this.root, this.setup.el);
     this.broadcast();

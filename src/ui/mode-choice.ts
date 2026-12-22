@@ -7,6 +7,7 @@
 import { DEFAULT_MODE, type Mode } from '../shared/schema';
 import { h } from './dom';
 import { onLanguage, t, tx, type Messages } from './i18n';
+import { ownQuestionCount } from './quiz/catalogue';
 
 export interface ModeChoiceState {
   mode: Mode;
@@ -103,7 +104,11 @@ export function modeChoice(handlers: {
     for (const [quiz, button] of task.buttons) {
       button.setAttribute('aria-pressed', String(quiz === state.quiz));
     }
-    task.text.textContent = state.quiz ? t().quiz.questionText : t().quiz.noneText;
+    task.text.textContent = !state.quiz
+      ? t().quiz.noneText
+      : ownQuestionCount() > 0
+        ? t().quiz.questionTextOwn
+        : t().quiz.questionText;
     look.text.textContent = t().mode[`${state.mode}Text`];
     order.text.textContent = state.rounds ? t().mode.roundsText : t().mode.freeText;
   };

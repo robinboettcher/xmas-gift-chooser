@@ -1,14 +1,17 @@
-/** Reads and writes data/config.json and data/settings.json. */
+/** Reads and writes data/config.json, data/settings.json and data/questions.json. */
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   ConfigSchema,
+  QuestionsSchema,
   SettingsSchema,
   parse,
   type Config,
   type ConfigInput,
+  type CustomQuestion,
   type Language,
+  type Questions,
 } from '../src/shared/schema.js';
 import { SerialQueue, writeFileAtomic } from './files.js';
 import { HttpError } from './http.js';
@@ -111,6 +114,48 @@ export class SettingsStore {
     return this.queue.run(async () => {
       await writeJson(this.dataDir, this.file, { language });
       this.current = language;
+    });
+  }
+}
+
+/**
+ * The party's own quiz questions in data/questions.json. Without the file
+ * the built-in questions are asked.
+ */
+export class QuestionStore {
+  private current: readonly CustomQuestion[] = [];
+  private readonly queue = new SerialQueue();
+  private readonly file: string;
+
+  constructor(private readonly dataDir: string) {
+    this.file = join(dataDir, 'questions.json');
+  }
+
+  /** A missing or broken file simply means that there are no own questions. */
+  async load(): Promise<void> {
+    try {
+      const raw: unknown = JSON.parse(await readFile(this.file, 'utf8'));
+      this.current = parse(QuestionsSchema, raw)?.questions ?? [];
+    } catch {
+      this.current = [];
+    }
+  }
+
+  get(): readonly CustomQuestion[] {
+    return this.current;
+  }
+
+  set(questions: Questions): Promise<void> {
+    return this.queue.run(async () => {
+      await writeJson(this.dataDir, this.file, questions);
+      this.current = questions.questions;
+    });
+  }
+
+  clear(): Promise<void> {
+    return this.queue.run(async () => {
+      await rm(this.file, { force: true });
+      this.current = [];
     });
   }
 }

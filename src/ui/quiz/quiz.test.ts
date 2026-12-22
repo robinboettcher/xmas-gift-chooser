@@ -12,7 +12,8 @@ import { ANSWERS } from '../../core/quiz';
 import { roster, seededRng } from '../../core/testing';
 import type { GameState, Player } from '../../core/types';
 import { MESSAGES, setLanguage } from '../i18n';
-import { QUESTIONS, type Question } from './questions';
+import { catalogue, ownQuestionCount, setOwnQuestions } from './catalogue';
+import { QUESTIONS, type Question, type Topic } from './questions';
 import { answeredRight, crownText, quizView } from './view';
 
 const noPhotos = (): readonly string[] => [];
@@ -20,6 +21,7 @@ const LANGUAGES = ['de', 'en'] as const;
 
 afterEach(() => {
   setLanguage('en');
+  setOwnQuestions([]);
 });
 
 describe('the catalogue', () => {
@@ -63,7 +65,8 @@ describe('the catalogue', () => {
   it('has a name for every topic in both languages', () => {
     for (const entry of QUESTIONS) {
       for (const language of LANGUAGES) {
-        expect(MESSAGES[language].quiz.topics[entry.topic], entry.topic).toBeTruthy();
+        const topic = entry.topic ?? '';
+        expect(MESSAGES[language].quiz.topics[topic as Topic], topic).toBeTruthy();
       }
     }
   });
@@ -176,5 +179,64 @@ describe('the question on screen', () => {
     expect(MESSAGES.en.quiz.crown(['Person 1', 'Person 2'], 3)).toBe(
       'The quiz crown goes to Person 1 and Person 2: 3 right answers each',
     );
+  });
+});
+
+describe("the party's own questions", () => {
+  const own = [
+    {
+      question: 'Wie heißt unser Hund?',
+      answers: ['Bello', 'Rex', 'Waldi'] as [string, string, string],
+    },
+  ];
+
+  function revealWithQuestion(): GameState {
+    const rng = seededRng(3);
+    const game = setQuiz(newGame(roster(2, 2), rng), true, rng);
+    return openDoor(game, randomClosedDoor(game, rng) as number, noPhotos, rng);
+  }
+
+  it('are asked instead of the built-in ones, which come back when they go', () => {
+    expect(catalogue()).toBe(QUESTIONS);
+    expect(ownQuestionCount()).toBe(0);
+
+    expect(setOwnQuestions(own)).toBe(true);
+    expect(ownQuestionCount()).toBe(1);
+    expect(catalogue()).toHaveLength(1);
+    // the same list again, as every device gets it with the configuration
+    expect(setOwnQuestions(structuredClone(own))).toBe(false);
+
+    expect(setOwnQuestions([])).toBe(true);
+    expect(catalogue()).toBe(QUESTIONS);
+    expect(setOwnQuestions([])).toBe(false);
+  });
+
+  it('are shown as they were written, in every language and without a topic', () => {
+    setOwnQuestions(own);
+    const game = revealWithQuestion();
+    setLanguage('de');
+    const de = quizView(game, game.reveal as number);
+    expect(de).toMatchObject({ question: 'Wie heißt unser Hund?', eyebrow: 'Erst die Frage' });
+    expect(de?.options[de.right]).toBe('Bello');
+    setLanguage('en');
+    const en = quizView(game, game.reveal as number);
+    expect(en).toMatchObject({ question: 'Wie heißt unser Hund?', eyebrow: 'First the question' });
+    expect(en?.options).toEqual(de?.options);
+
+    const wrong = answerQuestion(game, ((de?.right ?? 0) + 1) % ANSWERS);
+    expect(quizView(wrong, wrong.reveal as number)?.result).toBe(
+      'Not quite. The right answer is: Bello',
+    );
+  });
+
+  it('keep every gift of a long evening supplied, also when there are only a few', () => {
+    setOwnQuestions(own);
+    const rng = seededRng(5);
+    let game = setQuiz(newGame(roster(4, 4, 4), rng), true, rng);
+    for (let gift = 0; gift < 12; gift++) {
+      game = openDoor(game, randomClosedDoor(game, rng) as number, noPhotos, rng);
+      expect(quizView(game, game.reveal as number)?.question).toBe('Wie heißt unser Hund?');
+      game = closeReveal(game);
+    }
   });
 });

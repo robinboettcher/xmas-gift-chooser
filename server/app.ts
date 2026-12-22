@@ -7,6 +7,7 @@ import {
   LoginSchema,
   PHOTO_FILE_PATTERN,
   PLAYER_ID_PATTERN,
+  QuestionsSchema,
   RoleSchema,
   SettingsSchema,
   parse,
@@ -15,7 +16,7 @@ import {
   type Player,
 } from '../src/shared/schema.js';
 import { Auth } from './auth.js';
-import { ConfigStore, SettingsStore, applyConfigInput } from './config.js';
+import { ConfigStore, QuestionStore, SettingsStore, applyConfigInput } from './config.js';
 import { HttpError, readBody, readJson, sendEmpty, sendFile, sendJson } from './http.js';
 import { PhotoStore, reencode } from './photos.js';
 import { Relay } from './relay.js';
@@ -30,7 +31,7 @@ import {
 import { StaticFiles } from './static.js';
 
 export interface AppOptions {
-  /** folder for config.json, settings.json and photos/ */
+  /** folder for config.json, settings.json, questions.json and photos/ */
   dataDir: string;
   /** folder with the built app */
   staticDir: string;
@@ -85,6 +86,7 @@ export async function createApp(options: AppOptions): Promise<App> {
   const auth = new Auth(options.accessPin);
   const store = new ConfigStore(options.dataDir);
   const settings = new SettingsStore(options.dataDir);
+  const questions = new QuestionStore(options.dataDir);
   const photos = new PhotoStore(options.dataDir);
   const files = new StaticFiles();
   const relay = new Relay(options.limits?.connections ?? LIMITS.maxConnections);
@@ -94,11 +96,17 @@ export async function createApp(options: AppOptions): Promise<App> {
 
   await store.load();
   await settings.load();
+  await questions.load();
   await photos.init();
   await files.load(options.staticDir);
 
   const respondConfig = (res: ServerResponse): void => {
-    const body: ConfigResponse = { config: store.get(), publicHost, language: settings.language };
+    const body: ConfigResponse = {
+      config: store.get(),
+      publicHost,
+      language: settings.language,
+      questions: [...questions.get()],
+    };
     sendJson(res, 200, body);
   };
 
@@ -127,10 +135,31 @@ export async function createApp(options: AppOptions): Promise<App> {
     respondConfig(res);
   }
 
-  /** "Reset everything": deletes the configuration and all photos. */
+  /** "Reset everything": deletes the configuration, all photos and the own quiz questions. */
   async function deleteConfig(res: ServerResponse): Promise<void> {
     await store.update(() => null);
     await photos.clear();
+    await questions.clear();
+    relay.broadcast({ type: 'configChanged' });
+    sendEmpty(res);
+  }
+
+  /**
+   * Replaces the quiz questions of the party. The file somebody chose is
+   * read in the browser; only the finished list arrives here and is checked
+   * like every other request body.
+   */
+  async function putQuestions(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const input = parse(QuestionsSchema, await readJson(req, LIMITS.questionsBodyBytes));
+    if (!input) throw new HttpError(400, 'invalid-questions');
+    await questions.set(input);
+    relay.broadcast({ type: 'configChanged' });
+    sendEmpty(res);
+  }
+
+  /** Back to the built-in questions. */
+  async function deleteQuestions(res: ServerResponse): Promise<void> {
+    await questions.clear();
     relay.broadcast({ type: 'configChanged' });
     sendEmpty(res);
   }
@@ -219,6 +248,12 @@ export async function createApp(options: AppOptions): Promise<App> {
       if (reading) return respondConfig(res);
       if (method === 'PUT') return putConfig(req, res);
       if (method === 'DELETE') return deleteConfig(res);
+      throw new HttpError(405, 'method-not-allowed');
+    }
+
+    if (pathname === '/api/questions') {
+      if (method === 'PUT') return putQuestions(req, res);
+      if (method === 'DELETE') return deleteQuestions(res);
       throw new HttpError(405, 'method-not-allowed');
     }
 

@@ -12,7 +12,9 @@ import { onLanguage, t, tx } from '../i18n';
 import { icon } from '../icons';
 import { languageSwitch } from '../language-switch';
 import { modeChoice } from '../mode-choice';
+import { setOwnQuestions } from '../quiz/catalogue';
 import { squarePhoto } from './image';
+import { questionsSection } from './questions';
 
 type DraftPhoto = { kind: 'stored'; file: string } | { kind: 'pending'; blob: Blob; url: string };
 
@@ -55,6 +57,8 @@ export interface SetupOptions {
   onReset(): void;
   /** the server asks for the PIN */
   onPinRequired(): void;
+  /** the party's own quiz questions were uploaded or removed here */
+  onQuestionsChanged(): void;
 }
 
 export interface SetupView {
@@ -66,6 +70,8 @@ export interface SetupView {
   /** replaces the draft, e.g. after another device saved */
   load(config: Config | null): void;
   setGameRunning(running: boolean): void;
+  /** the quiz questions of the party changed on another device */
+  questionsChanged(): void;
   destroy(): void;
 }
 
@@ -183,6 +189,14 @@ export function createSetup(options: SetupOptions): SetupView {
     ),
     chooser.el,
   );
+  const questions = questionsSection({
+    onPinRequired: () => options.onPinRequired(),
+    onChanged: () => {
+      // the switch above says which questions are asked
+      chooser.render({ ...choice, canSwitchMode: true });
+      options.onQuestionsChanged();
+    },
+  });
   const backButton = h(
     'button',
     { class: 'button button--large', type: 'button', onclick: () => options.onBack() },
@@ -224,6 +238,7 @@ export function createSetup(options: SetupOptions): SetupView {
       listMessage,
       h('div', { class: 'setup__below' }, addButton, sampleButton, resetButton),
       modeSection,
+      questions.el,
     ),
     h(
       'footer',
@@ -540,6 +555,7 @@ export function createSetup(options: SetupOptions): SetupView {
     setBusy(true, t().setup.deleting);
     try {
       await resetEverything();
+      setOwnQuestions([]);
       dirty = false;
       options.onReset();
     } catch (error) {
@@ -663,6 +679,10 @@ export function createSetup(options: SetupOptions): SetupView {
     setGameRunning(running) {
       gameRunning = running;
       refresh();
+    },
+    questionsChanged() {
+      chooser.render({ ...choice, canSwitchMode: true });
+      questions.render();
     },
     destroy() {
       releasePhotos(players);

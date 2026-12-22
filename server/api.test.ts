@@ -112,7 +112,7 @@ describe('configuration', () => {
   it('starts without a configuration', async () => {
     const reply = await server.request('GET', '/api/config');
     expect(reply.status).toBe(200);
-    expect(reply.json()).toEqual({ config: null, publicHost: null, language: null });
+    expect(reply.json()).toEqual({ config: null, publicHost: null, language: null, questions: [] });
   });
 
   it('stores people and creates the ids on the server', async () => {
@@ -513,6 +513,152 @@ describe('language', () => {
     await writeFile(join(server.dataDir, 'settings.json'), '{"language":"x');
     await server.restart();
     expect(await chosen()).toBeNull();
+  });
+});
+
+describe('quiz questions', () => {
+  const question = (n: number) => ({
+    question: `Question ${n}?`,
+    answers: [`right ${n}`, `wrong ${n}`, `other ${n}`],
+  });
+  const stored = async (): Promise<unknown[]> =>
+    ((await server.request('GET', '/api/config')).json() as ConfigResponse).questions;
+  const put = (questions: unknown, origin?: string | null) => {
+    const body = { version: 1, questions };
+    return server.request(
+      'PUT',
+      '/api/questions',
+      origin === undefined ? { body } : { body, origin },
+    );
+  };
+
+  it('are the built-in ones at first: the party has none of its own', async () => {
+    expect(await stored()).toEqual([]);
+    expect(await readdir(server.dataDir)).toEqual(['photos']);
+  });
+
+  it('are stored for every device and survive a restart', async () => {
+    const questions = [question(1), question(2)];
+    expect((await put(questions)).status).toBe(204);
+    expect(await stored()).toEqual(questions);
+    await server.restart();
+    expect(await stored()).toEqual(questions);
+    // a second upload replaces the first
+    expect((await put([question(3)])).status).toBe(204);
+    expect(await stored()).toEqual([question(3)]);
+    expect((await readdir(server.dataDir)).sort()).toEqual(['photos', 'questions.json']);
+  });
+
+  it('do not depend on the people: they can be uploaded before anybody is entered', async () => {
+    expect((await put([question(1)])).status).toBe(204);
+    expect(await currentConfig()).toBeNull();
+    await saveConfig(people(2));
+    expect(await stored()).toEqual([question(1)]);
+  });
+
+  it('are stored trimmed, and markup stays plain text', async () => {
+    const reply = await put([
+      { question: '  <img src=x onerror=alert(1)>?  ', answers: [' <b>a</b> ', 'b', 'c'] },
+    ]);
+    expect(reply.status).toBe(204);
+    expect(await stored()).toEqual([
+      { question: '<img src=x onerror=alert(1)>?', answers: ['<b>a</b>', 'b', 'c'] },
+    ]);
+    const config = await server.request('GET', '/api/config');
+    expect(config.headers['content-type']).toBe('application/json; charset=utf-8');
+  });
+
+  it('accept the longest list the setup lets through', async () => {
+    const questions = Array.from({ length: 500 }, (_, n) => ({
+      question: `${n} `.padEnd(120, 'ä'),
+      answers: [`a${n} `.padEnd(40, 'ö'), `b${n} `.padEnd(40, 'ü'), `c${n} `.padEnd(40, 'ß')],
+    }));
+    expect((await put(questions)).status).toBe(204);
+    expect(await stored()).toHaveLength(500);
+  });
+
+  it('reject everything else', async () => {
+    const good = question(1);
+    const invalid: unknown[] = [
+      [],
+      Array.from({ length: 501 }, (_, n) => question(n)),
+      [{ ...good, question: '' }],
+      [{ ...good, question: '   ' }],
+      [{ ...good, question: 'x'.repeat(121) }],
+      [{ ...good, question: 'two\nlines' }],
+      [{ ...good, question: 7 }],
+      [{ ...good, answers: ['a', 'b'] }],
+      [{ ...good, answers: ['a', 'b', 'c', 'd'] }],
+      [{ ...good, answers: ['a', 'b', ''] }],
+      [{ ...good, answers: ['a', 'b', 'y'.repeat(41)] }],
+      [{ ...good, answers: ['Same', 'b', ' same '] }],
+      [{ ...good, answers: 'abc' }],
+      [{ ...good, topic: 'geography' }],
+      [{ question: 'No answers?' }],
+      ['Question?;a;b;c'],
+      'Question?;a;b;c',
+      null,
+    ];
+    for (const questions of invalid) {
+      const reply = await put(questions);
+      expect(reply.status, JSON.stringify(questions)?.slice(0, 80)).toBe(400);
+      expect(reply.json()).toEqual({ error: 'invalid-questions' });
+    }
+    for (const body of [{ questions: [good] }, { version: 2, questions: [good] }, [good], {}]) {
+      expect((await server.request('PUT', '/api/questions', { body })).status).toBe(400);
+    }
+    expect(await stored()).toEqual([]);
+  });
+
+  it('reject other content types and bodies over 512 KB', async () => {
+    const text = await server.request('PUT', '/api/questions', {
+      body: 'Question?;a;b;c',
+      headers: { 'Content-Type': 'text/csv' },
+    });
+    expect(text.status).toBe(415);
+    const large = await server.request('PUT', '/api/questions', {
+      body: { version: 1, questions: [question(1)], padding: 'x'.repeat(520 * 1024) },
+    });
+    expect(large.status).toBe(413);
+    expect(await stored()).toEqual([]);
+  });
+
+  it('reject a foreign or missing origin and other methods', async () => {
+    for (const origin of ['http://evil.example', null]) {
+      expect((await put([question(1)], origin)).status).toBe(403);
+      expect((await server.request('DELETE', '/api/questions', { origin })).status).toBe(403);
+    }
+    expect((await server.request('GET', '/api/questions')).status).toBe(405);
+    expect((await server.request('POST', '/api/questions', { body: {} })).status).toBe(405);
+    expect(await stored()).toEqual([]);
+  });
+
+  it('give way to the built-in ones again when they are removed', async () => {
+    await put([question(1)]);
+    expect((await server.request('DELETE', '/api/questions')).status).toBe(204);
+    expect(await stored()).toEqual([]);
+    expect(await readdir(server.dataDir)).toEqual(['photos']);
+    // nothing to remove is no error
+    expect((await server.request('DELETE', '/api/questions')).status).toBe(204);
+  });
+
+  it('are deleted with everything else on reset', async () => {
+    await saveConfig(people(2));
+    await put([question(1)]);
+    expect((await server.request('DELETE', '/api/config')).status).toBe(204);
+    expect(await stored()).toEqual([]);
+    expect(await readdir(server.dataDir)).toEqual(['photos']);
+  });
+
+  it('ignore a broken or invalid file', async () => {
+    for (const content of [
+      '{"version":1,"questions":[',
+      '{"version":1,"questions":[{"question":"?"}]}',
+    ]) {
+      await writeFile(join(server.dataDir, 'questions.json'), content);
+      await server.restart();
+      expect(await stored()).toEqual([]);
+    }
   });
 });
 

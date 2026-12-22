@@ -264,6 +264,22 @@ describe('relay', () => {
     await toRemote.waitFor((m) => m.type === 'configChanged');
   });
 
+  it('announces uploaded and removed quiz questions to all pages', async () => {
+    const { toDisplay, toRemote } = await pair();
+    const count = (log: typeof toDisplay): number =>
+      log.messages.filter((m) => m.type === 'configChanged').length;
+    const questions = [{ question: 'Question?', answers: ['right', 'wrong', 'other'] }];
+    const saved = await server.request('PUT', '/api/questions', {
+      body: { version: 1, questions },
+    });
+    expect(saved.status).toBe(204);
+    await toDisplay.waitFor(() => count(toDisplay) === 1);
+    await toRemote.waitFor(() => count(toRemote) === 1);
+    expect((await server.request('DELETE', '/api/questions')).status).toBe(204);
+    await toDisplay.waitFor(() => count(toDisplay) === 2);
+    await toRemote.waitFor(() => count(toRemote) === 2);
+  });
+
   it('announces a change of language to all pages', async () => {
     const { toDisplay, toRemote } = await pair();
     const reply = await server.request('PUT', '/api/language', { body: { language: 'en' } });

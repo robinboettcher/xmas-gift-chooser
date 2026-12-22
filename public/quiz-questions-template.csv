@@ -1,0 +1,7 @@
+﻿Question,Right answer,Wrong answer,Wrong answer
+# One question per line. The right answer always follows the question and is mixed with the two wrong ones on the TV.
+# Lines that start with # and the heading are not asked. Please replace the examples with your own questions.
+Who in the family has a birthday in December?,Grandma,Grandpa,Nobody
+In which year did we move into this house?,2011,2009,2014
+What was the name of our first dog?,Buddy,Rex,Max
+Which cake is never missing at our birthdays?,Cheesecake,Marble cake,Apple pie

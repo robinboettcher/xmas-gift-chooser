@@ -26,7 +26,8 @@ export type Topic =
 type Three = readonly [right: string, wrong: string, wrong: string];
 
 export interface Question {
-  topic: Topic;
+  /** null for a question the party wrote itself */
+  topic: Topic | null;
   de: { question: string; answers: Three };
   en: { question: string; answers: Three };
 }
