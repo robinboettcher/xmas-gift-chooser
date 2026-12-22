@@ -2,7 +2,7 @@
 
 <p align="center">
   <b>Who unwraps the next present?</b><br>
-  An advent calendar for Christmas Eve: on the TV, controlled from every phone in the room, without internet.
+  A gift draw for Christmas Eve: on the TV, controlled from every phone in the room, without internet.
 </p>
 
 <p align="center">
