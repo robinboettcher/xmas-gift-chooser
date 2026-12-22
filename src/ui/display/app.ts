@@ -5,6 +5,9 @@
  */
 import {
   adjustGame,
+  answerQuestion,
+  askedFor,
+  asksQuestions,
   canOpen,
   canPass,
   closeReveal,
@@ -22,6 +25,7 @@ import {
   setCounts,
   setMode,
   setPaused,
+  setQuiz,
   setRounds,
   setSound,
   settingsOf,
@@ -36,13 +40,14 @@ import type { Config, GameState, Player } from '../../core/types';
 import { colorIndexOf, photoOf } from '../avatar';
 import { ApiError, getConfig } from '../../net/api';
 import { createLink, type Link } from '../../net/link';
-import { MODES } from '../../shared/schema';
+import { DEFAULT_MODE, MODES } from '../../shared/schema';
 import type { Command, Mode, Phase, ServerMessage, Snapshot } from '../../shared/schema';
 import { confirmNewCalendar, openSheet } from '../dialog';
 import { h, prefersReducedMotion, replace } from '../dom';
 import { onLanguage, setLanguage, t, tx } from '../i18n';
 import { modeChoice } from '../mode-choice';
 import { pinScreen } from '../pin';
+import { answeredRight, crownText, quizView } from '../quiz/view';
 import { createSetup, type SetupView } from '../setup/setup';
 import {
   afterwardsText,
@@ -134,14 +139,16 @@ export class DisplayApp {
   private readonly calendarArea = h('div', { class: 'calendar-area' });
   private readonly raceArea = h('div', { class: 'race-area', hidden: true });
   private readonly treeArea = h('div', { class: 'tree-area', hidden: true });
-  /** the two switches of the game mode, shown in a sheet */
+  /** the switches of the game mode, shown in a sheet */
   private readonly choice = modeChoice({
     onMode: (mode) => this.handle({ type: 'mode', mode }),
     onRounds: (on) => this.handle({ type: 'rounds', on }),
+    onQuiz: (on) => this.handle({ type: 'quiz', on }),
   });
   private readonly reveal = new Reveal({
     onNext: () => this.handle({ type: 'next' }),
     onPass: () => this.handle({ type: 'pass' }),
+    onAnswer: (option) => this.handle({ type: 'answer', option: option as 0 | 1 | 2 }),
   });
   private readonly pause = new Pause(() => this.handle({ type: 'pause', on: false }));
   private readonly sidebar: Sidebar;
@@ -155,6 +162,7 @@ export class DisplayApp {
    */
   private wishedMode: Mode | null = null;
   private wishedRounds: boolean | null = null;
+  private wishedQuiz: boolean | null = null;
   /**
    * A tap on a button of the reveal in the last moment of the show: the
    * buttons are on screen a little before it ends. It counts as soon as it can.
@@ -343,14 +351,17 @@ export class DisplayApp {
       ...(this.wishedMode === null ? {} : { mode: this.wishedMode }),
       ...(this.wishedRounds === null ? {} : { rounds: this.wishedRounds }),
     };
+    const game = newGame(config.players, Math.random, settings);
+    const quiz = this.wishedQuiz;
     this.wishedMode = null;
     this.wishedRounds = null;
-    return newGame(config.players, Math.random, settings);
+    this.wishedQuiz = null;
+    return quiz === null ? game : setQuiz(game, quiz, Math.random);
   }
 
   /** The mode the party plays right now. */
   private get mode(): GameMode {
-    return this.modes[this.game ? modeOf(this.game) : 'doors'];
+    return this.modes[this.game ? modeOf(this.game) : DEFAULT_MODE];
   }
 
   private get racing(): boolean {
@@ -396,8 +407,9 @@ export class DisplayApp {
       gameRunning: this.game !== null && hasStarted(this.game),
       unwrapped: (id) => (this.game ? unwrappedBy(this.game, id) : 0),
       choice: {
-        mode: this.wishedMode ?? (this.game ? modeOf(this.game) : 'doors'),
+        mode: this.wishedMode ?? (this.game ? modeOf(this.game) : DEFAULT_MODE),
         rounds: this.wishedRounds ?? (this.game ? playsRounds(this.game) : false),
+        quiz: this.wishedQuiz ?? (this.game ? asksQuestions(this.game) : false),
       },
       intro: remoteCard(this.publicHost, (m) =>
         firstRun ? m.display.setupOnPhone : m.common.remote,
@@ -406,6 +418,7 @@ export class DisplayApp {
         this.closeSetup();
         // kept until the game is on screen again, or until there is a game at all
         this.switchRounds(choice.rounds);
+        this.switchQuiz(choice.quiz);
         this.switchMode(choice.mode);
         this.applyConfig(config);
       },
@@ -465,7 +478,7 @@ export class DisplayApp {
       this.reveal.focusNext();
     } else if (revealDoor === undefined && isFinished(game) && this.phase === 'idle' && full) {
       this.phase = 'finale';
-      this.finale.show(!prefersReducedMotion());
+      this.finale.show(!prefersReducedMotion(), crownText(game, this.players));
       this.mode.startWave();
     }
 
@@ -502,10 +515,21 @@ export class DisplayApp {
     this.renderRemoteHint();
   }
 
-  /** On the start screen the sidebar shows how to connect a phone, if there is room. */
+  /**
+   * On the start screen the sidebar shows how to connect a phone, if there
+   * is room. With the list of gifts hidden, the hint stands there alone and
+   * the column goes away with it.
+   */
   private renderRemoteHint(): void {
-    const start = this.game !== null && !hasStarted(this.game) && this.remotes === 0;
-    if (start && this.players.length <= 6) {
+    const game = this.game;
+    const start = game !== null && !hasStarted(game) && this.remotes === 0;
+    const alone = game !== null && !showsCounts(game);
+    const shown = this.sidebar.extra.childElementCount > 0;
+    // Alone, the hint takes its column along when it leaves and the scene
+    // grows wider. In the middle of a show that would move what is flying,
+    // so it waits until the gift is done.
+    if (shown && !start && alone && this.phase !== 'idle' && this.phase !== 'finale') return;
+    if (start && (alone || this.players.length <= 6)) {
       replace(
         this.sidebar.extra,
         remoteCard(this.publicHost, (m) => m.common.remote, true),
@@ -513,6 +537,7 @@ export class DisplayApp {
     } else {
       replace(this.sidebar.extra);
     }
+    this.gameEl.classList.toggle('game--hint', this.sidebar.extra.childElementCount > 0);
     this.sidebar.placeHighlight(false);
   }
 
@@ -522,6 +547,7 @@ export class DisplayApp {
     const entry = findDoor(game, door);
     const player = this.players.find((p) => p.id === entry?.openedBy);
     const passed = game.reveal === door ? (game.passed ?? []) : [];
+    const quiz = quizView(game, door);
     return {
       title: giftTitle(game, door),
       label: giftLabel(game, door, player?.name ?? ''),
@@ -531,7 +557,9 @@ export class DisplayApp {
       afterwards: showsCounts(game) ? afterwardsText(game, this.players, door) : '',
       note:
         passed.length === 0 ? '' : t().game.sitsOut(passed.map((id) => nameOf(this.players, id))),
-      canPass: game.reveal === door && canPass(game),
+      // whoever answered is in the room
+      canPass: game.reveal === door && canPass(game) && (quiz === null || quiz.chosen === null),
+      quiz,
     };
   }
 
@@ -543,6 +571,7 @@ export class DisplayApp {
     this.renderTools();
     this.renderSidebar();
     this.renderCounts(this.game);
+    this.finale.setCrown(crownText(this.game, this.players));
   }
 
   /* ---------- status line and tools ---------- */
@@ -589,8 +618,8 @@ export class DisplayApp {
   private renderTools(): void {
     this.tools.render({
       sound: this.game?.sound ?? true,
-      counts: this.game ? showsCounts(this.game) : true,
-      mode: this.game ? modeOf(this.game) : 'doors',
+      counts: this.game ? showsCounts(this.game) : false,
+      mode: this.game ? modeOf(this.game) : DEFAULT_MODE,
     });
     this.renderChoice();
     // one button more or less changes the room for the status line
@@ -668,6 +697,8 @@ export class DisplayApp {
   private pass(): void {
     const game = this.game;
     if (!game || this.phase !== 'reveal' || game.reveal === undefined) return;
+    // an answer was given, so the person is here
+    if (askedFor(game, game.reveal)?.answer !== undefined) return;
     const next = passDoor(game, this.photosOf, Math.random);
     if (next === game) return;
     this.setGame(next);
@@ -682,8 +713,9 @@ export class DisplayApp {
 
   private renderChoice(): void {
     this.choice.render({
-      mode: this.game ? modeOf(this.game) : 'doors',
+      mode: this.game ? modeOf(this.game) : DEFAULT_MODE,
       rounds: this.game ? playsRounds(this.game) : false,
+      quiz: this.game ? asksQuestions(this.game) : false,
       canSwitchMode: this.phase === 'idle',
     });
   }
@@ -762,6 +794,59 @@ export class DisplayApp {
     this.broadcast();
   }
 
+  /**
+   * A quiz question before unwrapping, or none. Like the rounds it changes
+   * nothing on screen: a reveal that stands keeps its question or stays
+   * without one, the next gift follows the switch.
+   */
+  private switchQuiz(on: boolean): void {
+    const game = this.game;
+    if (!game) {
+      this.wishedQuiz = on;
+      return;
+    }
+    const next = setQuiz(game, on, Math.random);
+    if (next === game) return;
+    this.setGame(next);
+    this.renderChoice();
+    if (this.view === 'game' && hasStarted(game)) {
+      this.say(on ? t().quiz.nowOn : t().quiz.nowOff);
+    }
+    this.broadcast();
+  }
+
+  /**
+   * Answers the question in the reveal. A right answer is celebrated, a
+   * wrong one only shows what would have been right: the gift is unwrapped
+   * either way.
+   */
+  private answer(option: number): void {
+    const game = this.game;
+    if (!game || this.phase !== 'reveal' || game.reveal === undefined) return;
+    const next = answerQuestion(game, option);
+    if (next === game) return;
+    this.setGame(next);
+    const content = this.revealContent(next, game.reveal);
+    const at = this.reveal.resolve(content);
+    if (answeredRight(content.quiz)) {
+      this.sound.sparkle(7);
+      if (at && !prefersReducedMotion()) {
+        this.particles.burst('star', at.x, at.y, {
+          colors: ['#ffffff', '#ffd98a', '#e0a93b', '#7fe0b4'],
+          count: 46,
+          speed: 0.42,
+          spread: at.size * 0.4,
+          angle: -Math.PI / 2,
+          cone: Math.PI * 1.6,
+          life: 1.6,
+        });
+      }
+    } else {
+      this.sound.thud(0.22);
+    }
+    this.broadcast();
+  }
+
   private toggleFullscreen(): void {
     if (document.fullscreenElement) void document.exitFullscreen();
     else void document.documentElement.requestFullscreen?.().catch(() => undefined);
@@ -833,6 +918,10 @@ export class DisplayApp {
       this.switchRounds(command.on);
       return;
     }
+    if (command.type === 'quiz') {
+      this.switchQuiz(command.on);
+      return;
+    }
     if (this.view !== 'game' || !this.game) return;
     if (command.type === 'pause') {
       this.setPause(command.on);
@@ -843,7 +932,7 @@ export class DisplayApp {
     if (
       this.phase === 'opening' &&
       this.reveal.isReady &&
-      (command.type === 'next' || command.type === 'pass')
+      (command.type === 'next' || command.type === 'pass' || command.type === 'answer')
     ) {
       this.early = command;
       return;
@@ -873,6 +962,9 @@ export class DisplayApp {
         break;
       case 'pass':
         this.pass();
+        break;
+      case 'answer':
+        this.answer(command.option);
         break;
       case 'newGame':
         this.startNewGame();
@@ -984,7 +1076,7 @@ export class DisplayApp {
 
     if (isFinished(closed)) {
       this.phase = 'finale';
-      this.finale.show(animate);
+      this.finale.show(animate, crownText(closed, this.players));
       this.mode.startWave();
     } else {
       this.phase = 'idle';
@@ -992,6 +1084,8 @@ export class DisplayApp {
     }
     this.renderStatus();
     this.renderChoice();
+    // the hint for the phone could not leave in the middle of the show
+    this.renderRemoteHint();
     this.broadcast();
     this.grantWish();
   }
@@ -1059,6 +1153,10 @@ export class DisplayApp {
       else if (letter === 'l') this.toggleCounts();
       // "Aussetzen" or "skip": the person is not in the room
       else if (letter === 'a' || letter === 's') this.handle({ type: 'pass' });
+      // the three answers of a quiz question
+      else if (key === '1' || key === '2' || key === '3') {
+        this.handle({ type: 'answer', option: (Number(key) - 1) as 0 | 1 | 2 });
+      }
       return;
     }
 

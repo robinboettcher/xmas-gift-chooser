@@ -1,5 +1,5 @@
 /** The round buttons at the top right of the TV page. */
-import type { Mode } from '../../shared/schema';
+import { DEFAULT_MODE, type Mode } from '../../shared/schema';
 import { h, replace } from '../dom';
 import { attrs, t, type Messages } from '../i18n';
 import { icon, type IconName } from '../icons';
@@ -38,7 +38,7 @@ export class Toolbar {
   private readonly counts: HTMLButtonElement;
   /** opens a door or parcel at random; a race has its own start button */
   private readonly random: HTMLButtonElement;
-  private mode: Mode = 'doors';
+  private mode: Mode = DEFAULT_MODE;
 
   constructor(actions: ToolbarActions) {
     this.sound.addEventListener('click', () => {
@@ -88,7 +88,7 @@ export class Toolbar {
         () => 'F',
       ),
     );
-    this.render({ sound: true, counts: true, mode: 'doors' });
+    this.render({ sound: true, counts: false, mode: DEFAULT_MODE });
   }
 
   /** Brings the buttons that depend on the state in line with it, in the current language. */

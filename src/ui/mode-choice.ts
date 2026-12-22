@@ -1,15 +1,18 @@
 /**
  * The choice of how the evening is played: doors, reindeer race or parcels
- * under the tree, a free draw or rounds. The setup, the TV page and the
- * remote show the same two switches. Both can change in the middle of a game.
+ * under the tree, a free draw or rounds, with or without a quiz question.
+ * The setup, the TV page and the remote show the same three switches. All of
+ * them can change in the middle of a game.
  */
-import type { Mode } from '../shared/schema';
+import { DEFAULT_MODE, type Mode } from '../shared/schema';
 import { h } from './dom';
 import { onLanguage, t, tx, type Messages } from './i18n';
 
 export interface ModeChoiceState {
   mode: Mode;
   rounds: boolean;
+  /** a quiz question before unwrapping */
+  quiz: boolean;
   /** false while a show runs: the look only changes between two gifts */
   canSwitchMode: boolean;
 }
@@ -47,6 +50,7 @@ function question<T>(
 export function modeChoice(handlers: {
   onMode(mode: Mode): void;
   onRounds(rounds: boolean): void;
+  onQuiz(quiz: boolean): void;
 }): ModeChoice {
   const look = question<Mode>(
     (m) => m.mode.look,
@@ -65,14 +69,27 @@ export function modeChoice(handlers: {
     ],
     handlers.onRounds,
   );
+  const task = question<boolean>(
+    (m) => m.quiz.task,
+    [
+      { value: false, label: (m) => m.quiz.none },
+      { value: true, label: (m) => m.quiz.question },
+    ],
+    handlers.onQuiz,
+  );
   const note = h(
     'p',
     { class: 'choice__note' },
     tx((m) => m.mode.betweenGifts),
   );
-  const el = h('div', { class: 'choices' }, look.el, order.el, note);
+  const el = h('div', { class: 'choices' }, look.el, order.el, task.el, note);
 
-  let state: ModeChoiceState = { mode: 'doors', rounds: false, canSwitchMode: true };
+  let state: ModeChoiceState = {
+    mode: DEFAULT_MODE,
+    rounds: false,
+    quiz: false,
+    canSwitchMode: true,
+  };
   const render = (next: ModeChoiceState = state): void => {
     state = next;
     for (const [mode, button] of look.buttons) {
@@ -83,6 +100,10 @@ export function modeChoice(handlers: {
     for (const [rounds, button] of order.buttons) {
       button.setAttribute('aria-pressed', String(rounds === state.rounds));
     }
+    for (const [quiz, button] of task.buttons) {
+      button.setAttribute('aria-pressed', String(quiz === state.quiz));
+    }
+    task.text.textContent = state.quiz ? t().quiz.questionText : t().quiz.noneText;
     look.text.textContent = t().mode[`${state.mode}Text`];
     order.text.textContent = state.rounds ? t().mode.roundsText : t().mode.freeText;
   };

@@ -1,10 +1,10 @@
 /** The people at the side of the calendar, with their remaining gifts. */
 import gsap from 'gsap';
-import { isFinished, lastDrawn, remainingFor } from '../../core/game';
+import { isFinished, lastDrawn, remainingFor, starsOf } from '../../core/game';
 import type { GameState, Player } from '../../core/types';
 import { avatar } from '../avatar';
 import { h } from '../dom';
-import { attrs, tx } from '../i18n';
+import { attrs, t, tx } from '../i18n';
 import { icon } from '../icons';
 import { progressText, remainingText } from '../text';
 import type { ParticleField } from './fx/particles';
@@ -90,7 +90,12 @@ export class Sidebar {
       h(
         'div',
         { class: 'player__body' },
-        h('span', { class: 'player__name' }, player.name),
+        h(
+          'div',
+          { class: 'player__top' },
+          h('span', { class: 'player__name' }, player.name),
+          this.stars(starsOf(state, player.id)),
+        ),
         h(
           'div',
           { class: 'player__meta' },
@@ -100,6 +105,27 @@ export class Sidebar {
       ),
       h('span', { class: 'player__check', 'aria-hidden': 'true' }, icon('check')),
     );
+  }
+
+  /** Right quiz answers of a person as a small golden badge; hidden without any. */
+  private stars(count: number): HTMLElement {
+    const el = h(
+      'span',
+      { class: 'player__stars' },
+      h('span', { 'aria-hidden': 'true' }, '★'),
+      h('span', { class: 'player__stars-count' }),
+    );
+    this.writeStars(el, count);
+    return el;
+  }
+
+  private writeStars(el: HTMLElement, count: number): boolean {
+    const counter = el.querySelector('.player__stars-count');
+    const changed = counter?.textContent !== String(count);
+    if (counter) counter.textContent = String(count);
+    el.hidden = count === 0;
+    el.setAttribute('aria-label', t().quiz.stars(count));
+    return changed;
   }
 
   /** Moves the golden highlight behind the person who chooses next. */
@@ -140,6 +166,15 @@ export class Sidebar {
     }
     const pip = [...row.querySelectorAll<HTMLElement>('.pip:not(.pip--gone)')].pop();
     const count = row.querySelector<HTMLElement>('.player__count');
+    const stars = row.querySelector<HTMLElement>('.player__stars');
+    if (stars && this.writeStars(stars, starsOf(state, playerId))) {
+      // a right answer: the star lands with a little bounce
+      gsap.fromTo(
+        stars,
+        { scale: 0.4, opacity: 0 },
+        { scale: 1, opacity: 1, duration: LIVELY.duration, ease: LIVELY.ease, delay: 0.2 },
+      );
+    }
 
     if (pip) {
       const rect = pip.getBoundingClientRect();

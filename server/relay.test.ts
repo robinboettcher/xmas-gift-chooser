@@ -1,6 +1,6 @@
 import { connect } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { Snapshot } from '../src/shared/schema.js';
+import { LIMITS, type Snapshot } from '../src/shared/schema.js';
 import {
   closed,
   inbox,
@@ -232,9 +232,9 @@ describe('relay', () => {
     ]);
   });
 
-  it('closes a connection that sends a message over 16 KB', async () => {
+  it('closes a connection that sends a message over the limit', async () => {
     const { remote } = await pair();
-    remote.send(JSON.stringify({ type: 'hello', pad: 'x'.repeat(17 * 1024) }));
+    remote.send(JSON.stringify({ type: 'hello', pad: 'x'.repeat(LIMITS.wsMessageBytes + 1024) }));
     expect(await closed(remote)).toBe(1009);
   });
 

@@ -3,14 +3,22 @@
  * No DOM, no network, no storage.
  */
 import { drawPlayer, pickIndex, pickPhoto, shuffle, type Candidate } from './draw';
+import { DEFAULT_MODE } from '../shared/schema';
+import { ASKED_LIMIT, answerOrder, type Answer } from './quiz';
 import type { Door, GameState, Mode, Player, Rng } from './types';
 
 type RosterEntry = Pick<Player, 'id' | 'gifts'>;
 
 /** What the party chose for the evening. A new calendar keeps it. */
-export type GameSettings = Partial<Pick<GameState, 'sound' | 'counts' | 'rounds' | 'mode'>>;
+export type GameSettings = Partial<
+  Pick<GameState, 'sound' | 'counts' | 'rounds' | 'mode' | 'quiz'>
+>;
 
-/** Creates a calendar with one door per gift, numbers shuffled across the grid. */
+/**
+ * Creates a calendar with one door per gift, numbers shuffled across the grid.
+ * Without other settings the gifts lie under the tree and nobody sees how
+ * many are left for whom.
+ */
 export function newGame(
   players: readonly RosterEntry[],
   rng: Rng,
@@ -27,14 +35,27 @@ export function newGame(
     doors: numbers.map((number) => ({ number })),
     history: [],
     sound: settings.sound ?? true,
-    ...(settings.counts === false ? { counts: false } : {}),
+    counts: settings.counts ?? false,
     ...(settings.rounds === true ? { rounds: true } : {}),
-    ...(settings.mode !== undefined && settings.mode !== 'doors' ? { mode: settings.mode } : {}),
+    mode: settings.mode ?? DEFAULT_MODE,
+    // the questions of the evening go on where they stopped
+    ...(settings.quiz === undefined ? {} : { quiz: settings.quiz }),
   };
 }
 
+/**
+ * What a new calendar takes over. A game of an older version did not store
+ * its look and its list of gifts; for those the new calendar starts with
+ * today's defaults.
+ */
 export function settingsOf(state: GameState): GameSettings {
-  return { sound: state.sound, counts: state.counts, rounds: state.rounds, mode: state.mode };
+  return {
+    sound: state.sound,
+    counts: state.counts,
+    rounds: state.rounds,
+    mode: state.mode,
+    quiz: state.quiz,
+  };
 }
 
 /* ---------- selectors ---------- */
@@ -197,16 +218,24 @@ function withDoorFor(
     return door?.openedBy === winner && door.photo !== undefined ? [door.photo] : [];
   });
   const photo = pickPhoto(photosOf(winner), shown, rng);
+  // with the quiz on, the next question of the evening comes with the gift
+  const quiz = state.quiz?.on === true ? state.quiz : undefined;
 
   return {
     ...state,
     doors: state.doors.map((door) =>
       door.number === number
-        ? { number, openedBy: winner, ...(photo === undefined ? {} : { photo }) }
+        ? {
+            number,
+            openedBy: winner,
+            ...(photo === undefined ? {} : { photo }),
+            ...(quiz ? { q: quiz.asked } : {}),
+          }
         : door,
     ),
     history: [...state.history, number],
     reveal: number,
+    ...(quiz ? { quiz: { ...quiz, asked: (quiz.asked + 1) % ASKED_LIMIT } } : {}),
   };
 }
 
@@ -275,14 +304,17 @@ export function setSound(state: GameState, sound: boolean): GameState {
   return state.sound === sound ? state : { ...state, sound };
 }
 
-/** True unless the party chose to hide how many gifts everybody has left. */
+/**
+ * True if everybody can see how many gifts are left for whom. A new game
+ * hides it; a game of an older version without the entry shows it.
+ */
 export function showsCounts(state: GameState): boolean {
   return state.counts !== false;
 }
 
 export function setCounts(state: GameState, shown: boolean): GameState {
   if (showsCounts(state) === shown) return state;
-  return shown ? without(state, 'counts') : { ...state, counts: false };
+  return { ...state, counts: shown };
 }
 
 /** True if everybody has a turn before anybody has the next one. */
@@ -296,6 +328,7 @@ export function setRounds(state: GameState, rounds: boolean): GameState {
   return rounds ? { ...state, rounds: true } : without(state, 'rounds');
 }
 
+/** The look of the draw. A game of an older version without the entry plays with doors. */
 export function modeOf(state: GameState): Mode {
   return state.mode ?? 'doors';
 }
@@ -303,7 +336,72 @@ export function modeOf(state: GameState): Mode {
 /** Changes how the draw is shown. Doors, people and gifts stay as they are. */
 export function setMode(state: GameState, mode: Mode): GameState {
   if (modeOf(state) === mode) return state;
-  return mode === 'doors' ? without(state, 'mode') : { ...state, mode };
+  return { ...state, mode };
+}
+
+/* ---------- quiz: a question before unwrapping ---------- */
+
+/** True if the next gift comes with a question. */
+export function asksQuestions(state: GameState): boolean {
+  return state.quiz?.on === true;
+}
+
+/**
+ * Switches the questions on or off. It applies from the next gift on: a
+ * question that is on screen stays, a reveal without one gets none. The
+ * order of the questions is fixed when they are first switched on.
+ */
+export function setQuiz(state: GameState, on: boolean, rng: Rng): GameState {
+  if (asksQuestions(state) === on) return state;
+  if (state.quiz) return { ...state, quiz: { ...state.quiz, on } };
+  return { ...state, quiz: { on, seed: Math.floor(rng() * 0x1_0000_0000) >>> 0, asked: 0 } };
+}
+
+/** The question that came with a gift. */
+export interface Asked {
+  seed: number;
+  /** the position of the question in the order of the evening */
+  index: number;
+  /** what was answered, counted as in the catalogue: 0 is right */
+  answer: Answer | undefined;
+}
+
+export function askedFor(state: GameState, number: number): Asked | undefined {
+  const door = findDoor(state, number);
+  if (!door || door.q === undefined || !state.quiz) return undefined;
+  return { seed: state.quiz.seed, index: door.q, answer: door.a };
+}
+
+/**
+ * Answers the question in the reveal. `option` is the position of the answer
+ * on screen. The first answer counts; without an open question nothing changes.
+ */
+export function answerQuestion(state: GameState, option: number): GameState {
+  const number = state.reveal;
+  const asked = number === undefined ? undefined : askedFor(state, number);
+  if (number === undefined || !asked || asked.answer !== undefined) return state;
+  const answer = answerOrder(asked.seed, asked.index)[option];
+  if (answer === undefined) return state;
+  return {
+    ...state,
+    doors: state.doors.map((door) => (door.number === number ? { ...door, a: answer } : door)),
+  };
+}
+
+/** Questions a person answered right. A gift that is taken back takes its star along. */
+export function starsOf(state: GameState, playerId: string): number {
+  return state.doors.reduce(
+    (count, door) => count + (door.openedBy === playerId && door.a === 0 ? 1 : 0),
+    0,
+  );
+}
+
+/** The people with the most right answers and their number; nobody without a right answer. */
+export function quizLeaders(state: GameState): { ids: string[]; stars: number } {
+  const stars = Math.max(0, ...state.roster.map((r) => starsOf(state, r.id)));
+  const ids =
+    stars === 0 ? [] : state.roster.map((r) => r.id).filter((id) => starsOf(state, id) === stars);
+  return { ids, stars };
 }
 
 /** True while the party takes a break. */
@@ -354,5 +452,9 @@ export function isConsistent(state: GameState): boolean {
     if (!state.passed.every((id) => state.roster.some((r) => r.id === id))) return false;
   }
   if (state.paused === true && state.reveal !== undefined) return false;
+  // a question belongs to an open door, an answer to a question
+  if (state.doors.some((door) => door.q !== undefined && door.openedBy === undefined)) return false;
+  if (state.doors.some((door) => door.a !== undefined && door.q === undefined)) return false;
+  if (state.quiz === undefined && state.doors.some((door) => door.q !== undefined)) return false;
   return true;
 }

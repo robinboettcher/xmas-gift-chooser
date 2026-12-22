@@ -7,7 +7,9 @@
 import gsap from 'gsap';
 import { avatar } from '../avatar';
 import { h, prefersReducedMotion, replace } from '../dom';
-import { attrs, tx } from '../i18n';
+import { attrs, t, tx } from '../i18n';
+import { quizCard } from '../quiz/card';
+import type { QuizView } from '../quiz/view';
 import { LIVELY, SMOOTH } from './fx/spring';
 
 export interface RevealContent {
@@ -24,6 +26,8 @@ export interface RevealContent {
   note: string;
   /** somebody else could unwrap this gift instead */
   canPass: boolean;
+  /** the question that comes with the gift; null without the quiz */
+  quiz: QuizView | null;
 }
 
 export interface Box {
@@ -77,6 +81,8 @@ export class Reveal {
     tx((m) => m.game.unwraps),
   );
   private readonly extra = h('p', { class: 'reveal__extra' });
+  /** holds the card with the question; empty and hidden without the quiz */
+  private readonly quiz = h('div', { class: 'reveal__quiz', hidden: true });
   private readonly next: HTMLButtonElement;
   private readonly pass: HTMLButtonElement;
   private readonly actions: HTMLElement;
@@ -85,12 +91,11 @@ export class Reveal {
   private swapping: gsap.core.Timeline | null = null;
   private ready = false;
 
-  constructor(handlers: { onNext(): void; onPass(): void }) {
-    this.next = h(
-      'button',
-      { class: 'button button--primary button--large reveal__next', type: 'button' },
-      tx((m) => m.common.next),
-    );
+  constructor(
+    private readonly handlers: { onNext(): void; onPass(): void; onAnswer(option: number): void },
+  ) {
+    // labelled with every content: with an open question it reads differently
+    this.next = h('button', { class: 'button button--large reveal__next', type: 'button' });
     this.next.addEventListener('click', handlers.onNext);
     this.pass = attrs(
       h(
@@ -116,6 +121,7 @@ export class Reveal {
       this.name,
       this.line,
       this.extra,
+      this.quiz,
       this.actions,
     );
     this.el = h('div', { class: 'reveal', hidden: true }, this.scrim, this.content);
@@ -131,7 +137,7 @@ export class Reveal {
   }
 
   private get texts(): HTMLElement[] {
-    return [this.door, this.note, this.line, this.extra, this.actions];
+    return [this.door, this.note, this.line, this.extra, this.quiz, this.actions];
   }
 
   /** The wrapper has no box of its own (display: contents), these two have. */
@@ -162,11 +168,71 @@ export class Reveal {
     this.extra.hidden = content.afterwards === '';
     this.pass.hidden = !content.canPass;
     this.content.setAttribute('aria-label', content.label);
+
+    const quiz = content.quiz;
+    this.el.classList.toggle('reveal--quiz', quiz !== null);
+    this.quiz.hidden = quiz === null;
+    if (quiz) {
+      replace(
+        this.quiz,
+        quizCard(quiz, (option) => {
+          this.handlers.onAnswer(option);
+          // the buttons are drawn again: Enter and Space belong to "Weiter"
+          this.focusNext();
+        }),
+      );
+    } else {
+      replace(this.quiz);
+    }
+    // nobody should skip a question by habit: "Weiter" only stands out once it is answered
+    const open = quiz !== null && quiz.chosen === null;
+    this.next.textContent = open ? t().quiz.skip : t().common.next;
+    this.next.classList.toggle('button--primary', !open);
+    if (this.isOpen) this.fitQuiz();
+  }
+
+  /**
+   * The question was answered: the card shows the result. Returns where the
+   * right answer stands on screen, for the sparks.
+   */
+  resolve(content: RevealContent): Box | null {
+    this.relabel(content);
+    const right = this.quiz.querySelector<HTMLElement>('.quiz__option.is-right');
+    if (!right) return null;
+    if (!prefersReducedMotion()) {
+      gsap.fromTo(
+        right,
+        { scale: 0.92 },
+        { scale: 1, duration: LIVELY.duration, ease: LIVELY.ease, clearProps: 'transform' },
+      );
+    }
+    const rect = right.getBoundingClientRect();
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, size: rect.width };
   }
 
   /** The window changed its size: the name is measured again. */
   refit(): void {
     if (this.isOpen) this.fit();
+  }
+
+  /**
+   * Shrinks the question until everything stands between the screen edges:
+   * a long question with three long answers needs more room than there is.
+   */
+  private fitQuiz(): void {
+    this.quiz.style.fontSize = '';
+    if (this.quiz.hidden) return;
+    const style = getComputedStyle(this.content);
+    const available =
+      this.content.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+    const needed = (): number =>
+      this.actions.getBoundingClientRect().bottom - this.door.getBoundingClientRect().top;
+    let size = parseFloat(getComputedStyle(this.quiz).fontSize);
+    const smallest = size * 0.6;
+    while (size > smallest && needed() > available) {
+      size *= 0.95;
+      this.quiz.style.fontSize = `${size}px`;
+    }
   }
 
   /** Shrinks the name until its longest word fits between the screen edges. */
@@ -179,6 +245,7 @@ export class Reveal {
       const size = parseFloat(getComputedStyle(this.name).fontSize);
       this.name.style.fontSize = `${Math.floor((size * available) / widest)}px`;
     }
+    this.fitQuiz();
   }
 
   private stopBreathing(): void {
@@ -227,7 +294,7 @@ export class Reveal {
       this.fit();
       return;
     }
-    const lines = [this.note, this.line, this.extra];
+    const lines = [this.note, this.line, this.extra, this.quiz];
     const stagger = Math.min(0.045, 0.6 / Math.max(1, Array.from(content.name).length));
     const timeline = gsap.timeline({
       onComplete: () => {
@@ -330,6 +397,13 @@ export class Reveal {
         { y: 24 },
         { y: 0, opacity: 1, duration: 0.6, ease: SMOOTH.ease, stagger: 0.12 },
         'name+=0.35',
+      )
+      // the question follows once the name had its moment
+      .fromTo(
+        this.quiz,
+        { y: 24 },
+        { y: 0, opacity: 1, duration: 0.6, ease: SMOOTH.ease },
+        'name+=0.75',
       )
       .add(() => (this.ready = true), 'name+=0.9')
       .to(this.actions, { opacity: 1, duration: 0.4, ease: 'power1.out' }, 'name+=0.9');

@@ -4,6 +4,8 @@
  * the TV page checks every command itself.
  */
 import {
+  askedFor,
+  asksQuestions,
   canPass,
   findDoor,
   hasStarted,
@@ -17,6 +19,7 @@ import {
 import type { Config, Door, GameState, Player } from '../../core/types';
 import { ApiError, getConfig } from '../../net/api';
 import { createLink, type Link, type LinkStatus } from '../../net/link';
+import { DEFAULT_MODE } from '../../shared/schema';
 import type { Command, DisplayMessage, ServerMessage, Snapshot } from '../../shared/schema';
 import { avatar, colorIndexOf, photoOf } from '../avatar';
 import { confirmNewCalendar, openSheet } from '../dialog';
@@ -27,6 +30,8 @@ import { icon } from '../icons';
 import { chooseLanguage } from '../language-switch';
 import { doorTone, remoteGrid } from '../layout';
 import { modeChoice } from '../mode-choice';
+import { quizCard } from '../quiz/card';
+import { crownText, quizView } from '../quiz/view';
 import { pinScreen } from '../pin';
 import { createSetup, type SetupView } from '../setup/setup';
 import {
@@ -90,10 +95,11 @@ export class RemoteApp {
   /** opens a door or parcel at random; a race starts with the large button instead */
   private randomItem: HTMLButtonElement | null = null;
   private readonly randomLabel = document.createTextNode('');
-  /** the two switches of the game mode, shown in a sheet */
+  /** the switches of the game mode, shown in a sheet */
   private readonly choice = modeChoice({
     onMode: (mode) => this.send({ type: 'mode', mode }),
     onRounds: (on) => this.send({ type: 'rounds', on }),
+    onQuiz: (on) => this.send({ type: 'quiz', on }),
   });
   private readonly status = h('h1', { class: 'r-status', 'aria-live': 'polite' });
   private readonly body = h('main', { class: 'r-body' });
@@ -252,8 +258,9 @@ export class RemoteApp {
       gameRunning: this.gameRunning,
       unwrapped: (id) => (this.game ? unwrappedBy(this.game, id) : 0),
       choice: {
-        mode: this.game ? modeOf(this.game) : 'doors',
+        mode: this.game ? modeOf(this.game) : DEFAULT_MODE,
         rounds: this.game ? playsRounds(this.game) : false,
+        quiz: this.game ? asksQuestions(this.game) : false,
       },
       onSaved: (config, choice) => {
         this.closeSetup();
@@ -261,6 +268,7 @@ export class RemoteApp {
         // The game lives on the TV page: it takes the choice for a first game
         // at once, and during a show it follows after the gift.
         this.send({ type: 'rounds', on: choice.rounds });
+        this.send({ type: 'quiz', on: choice.quiz });
         this.send({ type: 'mode', mode: choice.mode });
       },
       onBack: () => {
@@ -365,7 +373,7 @@ export class RemoteApp {
       ),
       // shows or hides on the TV how many gifts everybody has left
       item(this.countsLabel, () =>
-        this.send({ type: 'counts', shown: !(this.game ? showsCounts(this.game) : true) }),
+        this.send({ type: 'counts', shown: !(this.game ? showsCounts(this.game) : false) }),
       ),
       // the other language, named in that language
       item(
@@ -377,7 +385,7 @@ export class RemoteApp {
 
   private toggleMenu(open = this.menu.hidden): void {
     // the entries name what a tap would do right now
-    const shown = this.game ? showsCounts(this.game) : true;
+    const shown = this.game ? showsCounts(this.game) : false;
     this.countsLabel.data = shown ? t().remote.hideGifts : t().remote.showGifts;
     const paused = this.game ? isPaused(this.game) : false;
     this.pauseLabel.data = paused ? t().common.resume : t().common.pause;
@@ -398,8 +406,9 @@ export class RemoteApp {
   private renderChoice(): void {
     const game = this.game;
     this.choice.render({
-      mode: game ? modeOf(game) : 'doors',
+      mode: game ? modeOf(game) : DEFAULT_MODE,
       rounds: game ? playsRounds(game) : false,
+      quiz: game ? asksQuestions(game) : false,
       canSwitchMode: this.snapshot?.phase === 'idle' && game !== null && !isPaused(game),
     });
   }
@@ -483,8 +492,13 @@ export class RemoteApp {
       key = [note];
       build = () => messagePanel(common.pause, remote.pausedText, { big: true, note });
     } else if (panel === 'finale') {
-      key = [];
-      build = () => messagePanel(words.merryChristmas, words.allUnwrappedSentence, { big: true });
+      const crown = game ? crownText(game, this.players) : '';
+      key = [crown];
+      build = () =>
+        messagePanel(words.merryChristmas, words.allUnwrappedSentence, {
+          big: true,
+          note: crown === '' ? null : crown,
+        });
     } else if (panel === 'tv-setup') {
       key = [];
       build = () => messagePanel(remote.tvSetupTitle, remote.tvSetupText);
@@ -587,6 +601,7 @@ export class RemoteApp {
   private revealModel(game: GameState, number: number) {
     const door = findDoor(game, number);
     const player = this.players.find((p) => p.id === door?.openedBy);
+    const quiz = quizView(game, number);
     return {
       title: giftTitle(game, number),
       name: player?.name ?? '',
@@ -595,7 +610,9 @@ export class RemoteApp {
       passed: (game.passed ?? []).map((id) => nameOf(this.players, id)),
       // how many gifts are left stays a secret while the party hides it
       afterwards: showsCounts(game) ? afterwardsText(game, this.players, number) : null,
-      canPass: canPass(game),
+      // whoever answered is in the room
+      canPass: canPass(game) && (quiz === null || quiz.chosen === null),
+      quiz,
     };
   }
 
@@ -618,7 +635,7 @@ export class RemoteApp {
     }
     return h(
       'section',
-      { class: 'r-panel r-panel--reveal' },
+      { class: `r-panel r-panel--reveal ${reveal.quiz ? 'r-panel--quiz' : ''}`.trim() },
       h('p', { class: 'r-panel__eyebrow' }, reveal.title),
       reveal.passed.length > 0
         ? h('p', { class: 'r-panel__note' }, t().game.sitsOut(reveal.passed))
@@ -627,6 +644,11 @@ export class RemoteApp {
       h('h1', { class: 'r-panel__name' }, reveal.name),
       h('p', { class: 'r-panel__text' }, t().game.unwraps),
       reveal.afterwards === null ? null : h('p', { class: 'r-panel__note' }, reveal.afterwards),
+      reveal.quiz
+        ? quizCard(reveal.quiz, (option) =>
+            this.send({ type: 'answer', option: option as 0 | 1 | 2 }),
+          )
+        : null,
       pass,
     );
   }
@@ -635,6 +657,7 @@ export class RemoteApp {
   private renderAction(): void {
     const game = this.game;
     let label = '';
+    let quiet = false;
     this.actionCommand = null;
     if (this.panel === 'calendar' && game) {
       const idle = this.snapshot?.phase === 'idle';
@@ -655,7 +678,10 @@ export class RemoteApp {
         this.actionCommand = () => this.send({ type: 'random' });
       }
     } else if (this.panel === 'reveal') {
-      label = t().common.next;
+      // nobody should skip a question by habit: the button steps back until it is answered
+      const asked = game?.reveal === undefined ? undefined : askedFor(game, game.reveal);
+      quiet = asked !== undefined && asked.answer === undefined;
+      label = quiet ? t().quiz.skip : t().common.next;
       this.actionCommand = () => this.send({ type: 'next' });
     } else if (this.panel === 'paused') {
       label = t().common.resume;
@@ -668,6 +694,7 @@ export class RemoteApp {
       this.actionCommand = () => this.openSetup(false);
     }
     if (label !== '') this.actionButton.textContent = label;
+    this.actionButton.classList.toggle('button--primary', !quiet);
     this.action.classList.toggle('is-visible', label !== '');
     this.actionButton.disabled = label === '';
   }

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   adjustGame,
+  answerQuestion,
+  askedFor,
+  asksQuestions,
   canAdjust,
   canOpen,
   canPass,
@@ -17,19 +20,24 @@ import {
   openDoor,
   passDoor,
   playsRounds,
+  quizLeaders,
   randomClosedDoor,
   remainingFor,
   setCounts,
   setMode,
   setPaused,
+  setQuiz,
   setRounds,
   setSound,
   settingsOf,
   showsCounts,
+  starsOf,
   stillUnwrapping,
   undo,
   unwrappedBy,
 } from './game';
+import { ANSWERS, answerOrder, questionAt } from './quiz';
+import { GameStateSchema, LIMITS, parse } from '../shared/schema';
 import { photoFile, playerId, roster, seededRng } from './testing';
 import type { GameState, Rng } from './types';
 
@@ -325,21 +333,41 @@ describe('helpers', () => {
   });
 
   it('hides and shows the gift counts without touching anything else', () => {
-    const game = newGame(roster(1, 1), seededRng(1));
-    expect(showsCounts(game)).toBe(true);
-    expect(setCounts(game, true)).toBe(game);
-    const secret = setCounts(game, false);
+    // a new game keeps it a secret how many gifts are left for whom
+    const secret = newGame(roster(1, 1), seededRng(1));
     expect(showsCounts(secret)).toBe(false);
-    expect(secret).toEqual({ ...game, counts: false });
     expect(setCounts(secret, false)).toBe(secret);
-    // shown again, the state is exactly the one from before
-    expect(setCounts(secret, true)).toEqual(game);
-    expect(isConsistent(secret)).toBe(true);
+    const open = setCounts(secret, true);
+    expect(showsCounts(open)).toBe(true);
+    expect(open).toEqual({ ...secret, counts: true });
+    expect(setCounts(open, true)).toBe(open);
+    // hidden again, the state is exactly the one from before
+    expect(setCounts(open, false)).toEqual(secret);
+    expect(isConsistent(open)).toBe(true);
+  });
+
+  it('keeps the choice about the gift counts for a new calendar', () => {
+    const open = setCounts(newGame(roster(1, 1), seededRng(1)), true);
+    expect(showsCounts(newGame(roster(1, 1), seededRng(2), settingsOf(open)))).toBe(true);
+    const secret = setCounts(open, false);
+    expect(showsCounts(newGame(roster(1, 1), seededRng(2), settingsOf(secret)))).toBe(false);
+  });
+
+  it('reads a game of an older version as before, and starts the next one with the defaults', () => {
+    // older versions stored neither the look nor a shown list of gifts
+    const { counts: _counts, mode: _mode, ...old } = newGame(roster(1, 1), seededRng(1));
+    expect(isConsistent(old)).toBe(true);
+    expect(showsCounts(old)).toBe(true);
+    expect(modeOf(old)).toBe('doors');
+    const next = newGame(roster(1, 1), seededRng(2), settingsOf(old));
+    expect(showsCounts(next)).toBe(false);
+    expect(modeOf(next)).toBe('tree');
   });
 
   it('carries the choice to hide the counts into a new and an adjusted calendar', () => {
     expect(showsCounts(newGame(roster(1, 1), seededRng(1), { counts: false }))).toBe(false);
-    const secret = setCounts(newGame(roster(2, 2), seededRng(1)), false);
+    expect(showsCounts(newGame(roster(1, 1), seededRng(1), { counts: true }))).toBe(true);
+    const secret = setCounts(newGame(roster(2, 2), seededRng(1), { counts: true }), false);
     const grown = adjustGame(secret, roster(2, 3));
     expect(grown && showsCounts(grown)).toBe(false);
   });
@@ -572,31 +600,30 @@ describe('rounds', () => {
 });
 
 describe('mode', () => {
-  it('shows doors unless the party chooses the race', () => {
+  it('puts the gifts under the tree unless the party chooses another look', () => {
     const game = newGame(roster(2, 2), seededRng(1));
-    expect(modeOf(game)).toBe('doors');
+    expect(modeOf(game)).toBe('tree');
     const race = setMode(game, 'race');
     expect(modeOf(race)).toBe('race');
     expect(setMode(race, 'race')).toBe(race);
-    expect(setMode(race, 'doors')).toEqual(game);
+    expect(setMode(race, 'tree')).toEqual(game);
   });
 
-  it('knows the parcels under the tree as a third mode', () => {
+  it('knows the doors and the race as other looks', () => {
     const game = newGame(roster(2, 2), seededRng(1));
-    const tree = setMode(game, 'tree');
-    expect(modeOf(tree)).toBe('tree');
-    expect(modeOf(setMode(tree, 'race'))).toBe('race');
-    expect(setMode(tree, 'doors')).toEqual(game);
+    const doors = setMode(game, 'doors');
+    expect(modeOf(doors)).toBe('doors');
+    expect(modeOf(setMode(doors, 'race'))).toBe('race');
+    expect(setMode(doors, 'tree')).toEqual(game);
   });
 
   it('starts a new game in the mode that was chosen', () => {
-    for (const mode of ['race', 'tree'] as const) {
+    for (const mode of ['doors', 'race', 'tree'] as const) {
       const game = newGame(roster(2, 2), seededRng(1), { mode });
       expect(modeOf(game)).toBe(mode);
+      // the choice is stored, so a new calendar keeps it
       expect(settingsOf(game).mode).toBe(mode);
     }
-    // the doors are the default and leave no trace in the stored game
-    expect('mode' in newGame(roster(2, 2), seededRng(1), { mode: 'doors' })).toBe(false);
   });
 
   it('can change in the middle of a game without touching doors or gifts', () => {
@@ -615,5 +642,199 @@ describe('mode', () => {
     expect(stillUnwrapping(game)).toEqual([playerId(1), playerId(2)]);
     while (unwrappedBy(game, playerId(1)) === 0) game = playRound(game, rng);
     expect(stillUnwrapping(game)).toEqual(isFinished(game) ? [] : [playerId(2)]);
+  });
+});
+
+describe('quiz', () => {
+  /** The position on screen of the right (0) or of a wrong answer of the question in the reveal. */
+  function position(state: GameState, right: boolean): number {
+    const asked = askedFor(state, state.reveal as number);
+    if (!asked) throw new Error('no question in the reveal');
+    const order = answerOrder(asked.seed, asked.index);
+    return order.findIndex((answer) => (answer === 0) === right);
+  }
+
+  it('is off until the party switches it on, and leaves no trace before', () => {
+    const rng = seededRng(1);
+    let game = newGame(roster(2, 2), rng);
+    expect(asksQuestions(game)).toBe(false);
+    expect('quiz' in game).toBe(false);
+    game = openDoor(game, randomClosedDoor(game, rng) as number, noPhotos, rng);
+    expect(askedFor(game, game.reveal as number)).toBeUndefined();
+    expect(answerQuestion(game, 0)).toBe(game);
+  });
+
+  it('gives every gift the next question of the evening', () => {
+    const rng = seededRng(2);
+    let game = setQuiz(newGame(roster(3, 3), rng), true, rng);
+    expect(asksQuestions(game)).toBe(true);
+    const seen: number[] = [];
+    while (!isFinished(game)) {
+      game = openDoor(game, randomClosedDoor(game, rng) as number, noPhotos, rng);
+      const asked = askedFor(game, game.reveal as number);
+      expect(asked?.answer).toBeUndefined();
+      seen.push(asked?.index ?? -1);
+      game = closeReveal(game);
+    }
+    expect(seen).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(isConsistent(game)).toBe(true);
+    expect(parse(GameStateSchema, game)).toEqual(game);
+  });
+
+  it('counts the first answer only, and a star for a right one', () => {
+    const rng = seededRng(3);
+    let game = setQuiz(newGame(roster(2, 2), rng), true, rng);
+    game = openDoor(game, randomClosedDoor(game, rng) as number, noPhotos, rng);
+    const first = lastDrawn(game) as string;
+    const right = answerQuestion(game, position(game, true));
+    expect(askedFor(right, right.reveal as number)?.answer).toBe(0);
+    expect(starsOf(right, first)).toBe(1);
+    // a second answer changes nothing
+    expect(answerQuestion(right, position(game, false))).toBe(right);
+
+    const wrong = answerQuestion(game, position(game, false));
+    expect(askedFor(wrong, wrong.reveal as number)?.answer).not.toBe(0);
+    expect(starsOf(wrong, first)).toBe(0);
+    expect(isConsistent(right) && isConsistent(wrong)).toBe(true);
+    // an answer that is not on screen
+    expect(answerQuestion(game, 7)).toBe(game);
+  });
+
+  it('needs an open reveal for an answer', () => {
+    const rng = seededRng(4);
+    let game = setQuiz(newGame(roster(2, 2), rng), true, rng);
+    expect(answerQuestion(game, 0)).toBe(game);
+    game = closeReveal(openDoor(game, randomClosedDoor(game, rng) as number, noPhotos, rng));
+    expect(answerQuestion(game, 0)).toBe(game);
+  });
+
+  it('applies from the next gift on when it is switched during a reveal', () => {
+    const rng = seededRng(5);
+    let game = newGame(roster(3, 3), rng);
+    game = openDoor(game, randomClosedDoor(game, rng) as number, noPhotos, rng);
+    const on = setQuiz(game, true, rng);
+    expect(askedFor(on, on.reveal as number)).toBeUndefined();
+
+    let next = closeReveal(on);
+    next = openDoor(next, randomClosedDoor(next, rng) as number, noPhotos, rng);
+    const off = setQuiz(next, false, rng);
+    // the question on screen stays and can still be answered
+    expect(askedFor(off, off.reveal as number)?.index).toBe(0);
+    expect(starsOf(answerQuestion(off, position(off, true)), lastDrawn(off) as string)).toBe(1);
+    // switched on again, the evening goes on with the next question
+    let again = setQuiz(closeReveal(off), true, rng);
+    expect(again.quiz?.seed).toBe(on.quiz?.seed);
+    again = openDoor(again, randomClosedDoor(again, rng) as number, noPhotos, rng);
+    expect(askedFor(again, again.reveal as number)?.index).toBe(1);
+  });
+
+  it('takes answer and star back with the gift, but never repeats the question', () => {
+    const rng = seededRng(6);
+    let game = setQuiz(newGame(roster(2, 2), rng), true, rng);
+    game = openDoor(game, randomClosedDoor(game, rng) as number, noPhotos, rng);
+    const winner = lastDrawn(game) as string;
+    game = answerQuestion(game, position(game, true));
+    const back = undo(game);
+    expect(starsOf(back, winner)).toBe(0);
+    expect(back.doors.every((door) => door.q === undefined && door.a === undefined)).toBe(true);
+    expect(isConsistent(back)).toBe(true);
+    const again = openDoor(back, randomClosedDoor(back, rng) as number, noPhotos, rng);
+    expect(askedFor(again, again.reveal as number)?.index).toBe(1);
+  });
+
+  it('asks whoever steps in a new question', () => {
+    const rng = seededRng(7);
+    let game = setQuiz(newGame(roster(2, 2, 2), rng), true, rng);
+    game = openDoor(game, randomClosedDoor(game, rng) as number, noPhotos, rng);
+    const absent = lastDrawn(game) as string;
+    game = answerQuestion(game, position(game, true));
+    const passed = passDoor(game, noPhotos, rng);
+    expect(lastDrawn(passed)).not.toBe(absent);
+    expect(askedFor(passed, passed.reveal as number)).toMatchObject({
+      index: 1,
+      answer: undefined,
+    });
+    expect(starsOf(passed, absent)).toBe(0);
+    expect(isConsistent(passed)).toBe(true);
+  });
+
+  it('keeps the questions going in a new calendar', () => {
+    const rng = seededRng(8);
+    let game = setQuiz(newGame(roster(1, 1), rng), true, rng);
+    game = playAll(game, rng);
+    const next = newGame(roster(1, 1), rng, settingsOf(game));
+    expect(asksQuestions(next)).toBe(true);
+    expect(next.quiz).toEqual(game.quiz);
+    expect(next.quiz?.asked).toBe(2);
+  });
+
+  it('names who answered most questions right', () => {
+    const rng = seededRng(9);
+    let game = setQuiz(newGame(roster(2, 2), rng), true, rng);
+    expect(quizLeaders(game)).toEqual({ ids: [], stars: 0 });
+    while (!isFinished(game)) {
+      game = openDoor(game, randomClosedDoor(game, rng) as number, noPhotos, rng);
+      // the first person always knows it, the second never
+      game = closeReveal(answerQuestion(game, position(game, lastDrawn(game) === playerId(1))));
+    }
+    expect(quizLeaders(game)).toEqual({ ids: [playerId(1)], stars: 2 });
+    expect(starsOf(game, playerId(2))).toBe(0);
+  });
+
+  it('rejects states in which questions and answers do not fit', () => {
+    const rng = seededRng(10);
+    let game = setQuiz(newGame(roster(2, 2), rng), true, rng);
+    game = openDoor(game, randomClosedDoor(game, rng) as number, noPhotos, rng);
+    const closed = closedDoors(game)[0] as number;
+    const withDoor = (
+      change: (door: GameState['doors'][number]) => GameState['doors'][number],
+    ) => ({
+      ...game,
+      doors: game.doors.map((door) => (door.number === closed ? change(door) : door)),
+    });
+    expect(isConsistent(withDoor((door) => ({ ...door, q: 3 })))).toBe(false);
+    expect(isConsistent(withDoor((door) => ({ ...door, a: 0 })))).toBe(false);
+    const { quiz: _quiz, ...withoutQuiz } = game;
+    expect(isConsistent(withoutQuiz)).toBe(false);
+  });
+
+  it('orders questions and answers the same way for the same evening', () => {
+    const total = 150;
+    const first = Array.from({ length: total }, (_, i) => questionAt(42, i, total));
+    expect(new Set(first).size).toBe(total);
+    expect(first).toEqual(Array.from({ length: total }, (_, i) => questionAt(42, i, total)));
+    expect(first).not.toEqual(Array.from({ length: total }, (_, i) => questionAt(43, i, total)));
+    // after the last question the first one returns
+    expect(questionAt(42, total, total)).toBe(first[0]);
+
+    const places = new Set<number>();
+    for (let index = 0; index < 60; index++) {
+      const order = answerOrder(42, index);
+      expect([...order].sort()).toEqual(Array.from({ length: ANSWERS }, (_, i) => i));
+      expect(order).toEqual(answerOrder(42, index));
+      places.add(order.indexOf(0));
+    }
+    // the right answer is not always in the same place
+    expect(places.size).toBe(ANSWERS);
+  });
+
+  it('still fits into one message with the largest calendar and every question answered', () => {
+    const rng = seededRng(11);
+    const players = roster(...Array.from({ length: LIMITS.maxPlayers }, () => LIMITS.maxGifts));
+    const photos = (id: string): readonly string[] => [
+      photoFile(players.findIndex((p) => p.id === id) + 1, 1),
+    ];
+    let game = setQuiz(setRounds(setMode(newGame(players, rng), 'tree'), true), true, rng);
+    game = { ...game, quiz: { on: true, seed: 0xffff_ffff, asked: 99_000 } };
+    while (!isFinished(game)) {
+      game = openDoor(game, randomClosedDoor(game, rng) as number, photos, rng);
+      if (!isFinished(game)) game = closeReveal(answerQuestion(game, 0));
+    }
+    game = answerQuestion(game, 0);
+    const message = JSON.stringify({
+      type: 'state',
+      snapshot: { view: 'game', phase: 'reveal', game, selected: null, opening: null, columns: 12 },
+    });
+    expect(new TextEncoder().encode(message).length).toBeLessThan(LIMITS.wsMessageBytes);
   });
 });

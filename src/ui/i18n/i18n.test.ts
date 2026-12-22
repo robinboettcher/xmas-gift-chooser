@@ -98,7 +98,7 @@ describe('language', () => {
 });
 
 describe('lines about the game', () => {
-  const start = newGame(players, () => 0);
+  const start = newGame(players, () => 0, { mode: 'doors', counts: true });
   const first = start.doors[0]!.number;
   const opened = openDoor(
     start,
