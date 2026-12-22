@@ -1,11 +1,37 @@
-# xmas-gift-chooser
+<h1 align="center">🎄 xmas-gift-chooser</h1>
 
-[![CI](https://github.com/robinboettcher/xmas-gift-chooser/actions/workflows/ci.yml/badge.svg)](https://github.com/robinboettcher/xmas-gift-chooser/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+<p align="center">
+  <b>Who unwraps the next present?</b><br>
+  An advent calendar for Christmas Eve: on the TV, controlled from every phone in the room, without internet.
+</p>
 
-An advent calendar for Christmas Eve that decides who unwraps the next present: every gift is a door on the TV, and opening a door reveals a name. Instead of opening doors, the party can let reindeer race for each gift. It runs on a laptop next to the TV, is controlled from any phone or tablet in the room, and works without internet.
+<p align="center">
+  <a href="https://github.com/robinboettcher/xmas-gift-chooser/actions/workflows/ci.yml"><img src="https://github.com/robinboettcher/xmas-gift-chooser/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/robinboettcher/xmas-gift-chooser/releases/latest"><img src="https://img.shields.io/github/v/release/robinboettcher/xmas-gift-chooser?label=release&color=b3263a" alt="Latest release"></a>
+  <a href="https://github.com/robinboettcher/xmas-gift-chooser/pkgs/container/xmas-gift-chooser"><img src="https://img.shields.io/badge/image-amd64%20%7C%20arm64-2496ed?logo=docker&logoColor=white" alt="Container image for amd64 and arm64"></a>
+  <img src="https://img.shields.io/badge/interface-English%20%7C%20Deutsch-1f7a54" alt="Interface in English and German">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
+</p>
 
-**Start it with one command**, with Docker:
+<p align="center">
+  <a href="#start-it-with-one-command">Start</a> ·
+  <a href="#what-it-looks-like">Pictures</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#how-to-play">How to play</a> ·
+  <a href="#game-modes">Game modes</a> ·
+  <a href="#troubleshooting">Troubleshooting</a>
+</p>
+
+<p align="center">
+  <img src="docs/demo.gif" alt="A parcel under the tree is picked, opens with a small show and reveals who unwraps the next present" width="720">
+</p>
+
+Every gift is a door of a calendar, a parcel under the tree or a reindeer race on the TV. Opening it reveals a name, and that person unwraps a present. The app runs on a laptop next to the TV, is controlled from any phone or tablet in the room, and draws fairly: everybody gets exactly their gifts.
+
+## Start it with one command
+
+With Docker:
 
 ```sh
 docker run -d --name xmas-gift-chooser --restart unless-stopped -p 8080:8080 -v xmas-gift-chooser-data:/app/data --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true ghcr.io/robinboettcher/xmas-gift-chooser:latest
@@ -19,35 +45,96 @@ podman run -d --name xmas-gift-chooser -p 8080:8080 -v xmas-gift-chooser-data:/a
 
 Then open <http://localhost:8080> on the laptop next to the TV. The [quick start](#quick-start) explains the rest, and the [notes on this command](#without-compose) say where your data is kept and how to stop the app.
 
-![The calendar on the TV with a few doors already open](docs/screenshot-calendar.jpg)
+## Contents
 
-|                          The reveal on the TV                          |                                    The remote on a phone                                    |
-| :--------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------: |
-| ![A door has opened and shows who is next](docs/screenshot-reveal.jpg) | <img src="docs/screenshot-remote.png" alt="The remote control page on a phone" width="260"> |
+- [What it looks like](#what-it-looks-like)
+- [Features](#features)
+- [Requirements](#requirements)
+- [Quick start](#quick-start): [the image](#the-image) · [with Docker Compose](#with-docker-compose) · [without Compose](#without-compose) · [first steps](#first-steps)
+- [Configuration](#configuration)
+- [How to play](#how-to-play): [game modes](#game-modes) · [without a phone](#without-a-phone)
+- [Tips for the evening](#tips-for-the-evening)
+- [Troubleshooting](#troubleshooting)
+- [Security and privacy](#security-and-privacy)
+- [Development](#development)
+- [License](#license)
 
-The app speaks English and German. The screenshots show the built-in sample data.
+## What it looks like
 
-**Contents:** [Features](#features) · [Requirements](#requirements) · [Quick start](#quick-start) · [Configuration](#configuration) · [How to play](#how-to-play) · [Tips for the evening](#tips-for-the-evening) · [Troubleshooting](#troubleshooting) · [Security and privacy](#security-and-privacy) · [Development](#development) · [License](#license)
+Three looks for the same draw. They can change in the middle of the evening, and nothing is lost.
+
+<table>
+  <tr>
+    <td width="33%" align="center">
+      <img src="docs/screenshot-calendar.jpg" alt="The calendar on the TV with a few doors already open"><br>
+      <b>Doors</b><br>
+      The calendar: pick a door, and it shows who is next.
+    </td>
+    <td width="33%" align="center">
+      <img src="docs/screenshot-race.jpg" alt="The reindeer race on the TV: one lane per person, the finish at the right"><br>
+      <b>Reindeer race</b><br>
+      Everybody's reindeer runs, and the winner unwraps.
+    </td>
+    <td width="33%" align="center">
+      <img src="docs/screenshot-tree.jpg" alt="Parcels under a Christmas tree on the TV, some already opened"><br>
+      <b>Under the tree</b><br>
+      Pick a parcel: the bow comes off and a name comes out.
+    </td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td width="40%" align="center">
+      <img src="docs/screenshot-reveal.jpg" alt="A door has opened and shows who is next"><br>
+      <b>The reveal</b><br>
+      Large enough to read from the sofa.
+    </td>
+    <td width="40%" align="center">
+      <img src="docs/screenshot-setup.jpg" alt="The setup page with the choice of look and order"><br>
+      <b>The setup</b><br>
+      People, gifts, photos and how to play. No files to edit.
+    </td>
+    <td width="20%" align="center">
+      <img src="docs/screenshot-remote.png" alt="The remote control page on a phone" width="150"><br>
+      <b>The remote</b><br>
+      In the browser of any phone.
+    </td>
+  </tr>
+</table>
+
+The app speaks English and German. The pictures show the built-in sample data.
 
 ## Features
 
-- One door per gift. Behind each door waits a person, drawn at the moment the door opens.
-- Fair draw: everybody unwraps exactly as many gifts as were entered, and nobody is up twice in a row unless it cannot be avoided.
-- A small show for every door with light, particles and sound. Looks and tunes change from door to door, the last door gets a longer moment, and a finale closes the evening.
-- Two ways to play, switchable in the middle of the evening: the calendar with doors, or a **reindeer race** in which everybody's reindeer runs and the winner unwraps.
-- Two orders of the draw: by chance, or in **rounds**, where everybody has a turn before somebody is up again.
-- Optional photos. With several photos per person, the calendar shows a different one each time.
-- Remote control in the browser of any phone or tablet (iOS and Android). Nothing to install, several devices at once.
-- Setup inside the app, on the laptop or on the phone. No files to edit.
-- German and English. The switch sits at the top of the setup page and in the menu of the remote.
-- Undo at any time, and nothing is lost when the page is reloaded.
-- A gift that turns up late gets its own door. People and gift counts can change during the evening, and the open doors stay open.
+**🎲 A fair draw**
+
+- One door, parcel or race per gift. The person behind it is drawn at the moment it opens.
+- Everybody unwraps exactly as many gifts as were entered, and nobody is up twice in a row unless it cannot be avoided.
+- Two orders: by chance, or in **rounds**, where everybody has a turn before somebody is up again.
+- Somebody is not in the room when their name comes up? **Skip** draws again for somebody else, and the person keeps their gift for later.
+
+**✨ A small show for every gift**
+
+- Three looks, chosen in the setup and switchable during the evening: the calendar with **doors**, the **reindeer race**, and the **parcels under the tree**.
+- Light, particles and sound. Looks and tunes change from gift to gift, the last gift gets a longer moment, and a finale closes the evening.
+- Optional photos. With several photos per person, the app shows a different one each time.
 - For more suspense, the list that shows how many gifts everybody has left can be hidden.
-- Somebody is not in the room when their name comes up? **Skip** draws the door again for somebody else, and the person keeps their gift for later.
+
+**🛋️ Made for the evening**
+
+- Remote control in the browser of any phone or tablet (iOS and Android). Nothing to install, several devices at once.
+- Setup inside the app, on the laptop or on the phone.
+- Undo at any time, and nothing is lost when the page is reloaded.
+- A gift that turns up late gets its own door. People and gift counts can change during the evening, and what is open stays open.
 - A break for dinner: the TV shows a calm picture with falling snow until the party continues.
-- Readable from the sofa: large type, strong contrast, safe margins for TVs. Tested with up to 60 doors.
-- Respects "reduce motion": the show turns into a plain crossfade.
-- Runs locally in one hardened Docker container. Names and photos never leave your home network.
+- Readable from the sofa: large type, strong contrast, safe margins for TVs. Tested with up to 60 gifts.
+- German and English, and "reduce motion" turns the show into a plain crossfade.
+
+**🔒 Stays at home**
+
+- Runs locally in one hardened container, on Intel/AMD and ARM machines.
+- Names and photos never leave your home network. The app loads nothing from the internet.
 
 ## Requirements
 
@@ -72,7 +159,7 @@ ghcr.io/robinboettcher/xmas-gift-chooser:latest
 - **Downloaded once.** The first start fetches about 60 MB. After that the app starts without internet.
 - **Versions.** `latest` follows `main`. Every release also gets a fixed tag, for example `1.3.0`. Write it instead of `latest` to stay on a version you have tried.
 
-Start it with the one-line command at the [top of this page](#xmas-gift-chooser) (notes on it are under [Without Compose](#without-compose)) or with Docker Compose. After either, continue with the [first steps](#first-steps).
+Start it with the one-line command at the [top of this page](#start-it-with-one-command) (notes on it are under [Without Compose](#without-compose)) or with Docker Compose. After either, continue with the [first steps](#first-steps).
 
 ### With Docker Compose
 
@@ -104,7 +191,7 @@ If the image cannot be downloaded, Compose builds it from the source code instea
 
 ### Without Compose
 
-The `docker run` or `podman run` command at the [top of this page](#xmas-gift-chooser) starts the app. There is nothing to download by hand, and neither `docker compose` nor `podman compose` has to be installed.
+The `docker run` or `podman run` command at the [top of this page](#start-it-with-one-command) starts the app. There is nothing to download by hand, and neither `docker compose` nor `podman compose` has to be installed.
 
 - People, photos and the chosen language are kept in the volume `xmas-gift-chooser-data`. No folder has to be prepared, also not on Linux.
 - Settings from the [Configuration](#configuration) section are passed with `-e` in front of the image name, for example `-e PUBLIC_HOST=192.168.0.42`.
@@ -114,7 +201,9 @@ The `docker run` or `podman run` command at the [top of this page](#xmas-gift-ch
 
 1. On the laptop, open <http://localhost:8080> and switch to full screen (press `F`).
 2. Connect a phone or tablet: enter the address of the laptop in the box on the page (see [Finding the address of the laptop](#finding-the-address-of-the-laptop)) and scan the QR code that appears.
-3. Enter the people, the number of gifts for each of them and, if you like, photos. Then press **Start calendar** (German: **Kalender starten**).
+3. Enter the people, the number of gifts for each of them and, if you like, photos.
+4. Under **How do you play?** (**Wie wird gespielt?**) on the same page, choose the look and the order of the draw. Both can still change later, see [Game modes](#game-modes).
+5. Press **Start calendar** (**Kalender starten**).
 
 To try it first, press **Load sample data** (**Beispieldaten laden**) on the empty setup page. It fills in six sample people.
 
@@ -132,7 +221,10 @@ Type it into the address box on the setup page or under the phone symbol. To kee
 
 Everything on this page also works with [Podman](https://podman.io/): write `podman` instead of `docker`. On Windows, Podman needs one extra step before phones can reach the app: [Podman on Windows](docs/podman-on-windows.md).
 
-`podman compose up -d` only works if a Compose provider such as `podman-compose` is installed. Without one, use the `podman run` command at the [top of this page](#xmas-gift-chooser); it needs nothing else.
+<details>
+<summary>Notes on <code>podman compose</code> and on Podman without root</summary>
+
+`podman compose up -d` only works if a Compose provider such as `podman-compose` is installed. Without one, use the `podman run` command at the [top of this page](#start-it-with-one-command); it needs nothing else.
 
 With `podman compose` on Linux, where Podman usually runs without root, the data folder is handed to the app in Podman's own way, instead of the `sudo chown` from the quick start:
 
@@ -141,6 +233,8 @@ mkdir -p data && podman unshare chown 1000:1000 data
 ```
 
 Tested with Podman 4.9 on Linux, with and without root.
+
+</details>
 
 ## Configuration
 
@@ -156,7 +250,7 @@ cp .env.example .env
 | `ACCESS_PIN`  | empty   | If set, every device has to enter this PIN once. Recommended as soon as guests share your Wi-Fi.         |
 | `PORT`        | `8080`  | Port on the laptop. Change it only if 8080 is taken; the address then becomes `http://localhost:<port>`. |
 
-People, gift counts, photos and the chosen language live in the folder `data` next to `compose.yaml`. The running game is stored in the browser of the laptop.
+People, gift counts, photos and the chosen language live in the folder `data` next to `compose.yaml`. The running game, with its look and order, is stored in the browser of the laptop.
 
 ### Language
 
@@ -164,12 +258,12 @@ Every device starts in the language of its browser: German for German browsers, 
 
 ## How to play
 
-The names of buttons are given in English, with the German ones in brackets.
+The names of buttons are given in English, with the German ones in brackets. The steps describe the calendar with doors. Under the tree they are the same with parcels (**Päckchen**) in place of doors, and the [reindeer race](#game-modes) needs no picking at all.
 
 1. Somebody picks a door. On the phone, tap a door and then **Open door …** (**Türchen … öffnen**). A single tap never opens a door.
 2. The door opens on the TV and shows who unwraps a present now.
 3. Press **Next** (**Weiter**). The person who was just drawn picks the next door.
-4. After the last door the calendar says "Merry Christmas!" ("Frohe Weihnachten!"). **New calendar** (**Neuer Kalender**) starts over with new doors.
+4. After the last door the app says "Merry Christmas!" ("Frohe Weihnachten!"). **New calendar** (**Neuer Kalender**) starts over with new doors.
 
 The menu (`···`) on the remote offers a random door, undo, the game mode, a break, the list of people, a new calendar, hiding the list of gifts and the other language. Undo takes back the last door, as often as you like, also while a door is opening.
 
@@ -183,43 +277,49 @@ For more suspense, hide the list of gifts: with the button in the top corner of 
 
 ### Game modes
 
-![The reindeer race on the TV: one lane per person, the finish at the right](docs/screenshot-race.jpg)
-
-**Game mode** (**Spielart**) holds two switches. It opens with the flag at the top of the TV, the key `M` or the menu of the remote.
+The game mode is two switches: how the draw looks, and in which order people are drawn.
 
 | Switch                      | Choice                                 | What happens                                                                                                                                     |
 | --------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Look** (**Darstellung**)  | **Doors** (**Türchen**)                | The calendar: somebody picks a door, and it shows who is next.                                                                                   |
 |                             | **Reindeer race** (**Rentier-Rennen**) | Everybody with a gift left has a reindeer at the start. **Start the race** (**Rennen starten**) sends them off, and whose reindeer wins unwraps. |
-| **Order** (**Reihenfolge**) | **By chance** (**Zufall**)             | A free draw. Who has more gifts left is drawn more often, but never twice in a row unless it cannot be avoided.                                  |
+|                             | **Under the tree** (**Unterm Baum**)   | One parcel per gift lies under a Christmas tree. Somebody picks a parcel, the bow comes off, and the name rises out of the box.                  |
+| **Order** (**Reihenfolge**) | **Random** (**Zufall**)                | A free draw. Who has more gifts left is drawn more often, but never twice in a row unless it cannot be avoided.                                  |
 |                             | **Rounds** (**Runden**)                | Everybody has a turn before somebody is up again. Within a round the order is drawn.                                                             |
 
-Both can change during the evening and nothing is lost. The order changes at any time and applies from the next gift. The look changes between two gifts: gifts from a race show as open doors in the calendar, and the race continues with whoever has gifts left. A new calendar keeps both choices.
+**Where to choose.** Before the game starts, on the setup page under **How do you play?** (**Wie wird gespielt?**), right below the people. During the evening in the same place, or under **Game mode** (**Spielart**): the flag at the top of the TV, the key `M` or the menu of the remote.
 
-Two things to know about rounds. If the gift counts differ, the people with the most gifts unwrap the last ones among themselves. And if rounds are switched on late, whoever has unwrapped the fewest gifts catches up first.
+**Changing during the evening.** Nothing is lost. The order changes at any time and applies from the next gift. The look changes between two gifts; chosen while a name is on screen, it follows after that gift. What was unwrapped in one look shows up in the others: gifts from a race are open doors in the calendar and open boxes under the tree. A new calendar keeps both choices.
 
-The race is a show: the winner is drawn fairly before the start, exactly as with a door. Skip, undo, breaks and late gifts work in the race as they do in the calendar.
+<details>
+<summary>Good to know about rounds, the race and the setup on a phone</summary>
+
+- **Rounds with different gift counts.** The people with the most gifts unwrap the last ones among themselves. If rounds are switched on late, whoever has unwrapped the fewest gifts catches up first.
+- **The race is a show.** The winner is drawn fairly before the start, exactly as with a door. Skip, undo, breaks and late gifts work in every look.
+- **The game lives in the TV page.** A game mode chosen in the setup on a phone reaches the TV page while it is open on the laptop. If it was closed at that moment, choose again under **Game mode**.
+
+</details>
 
 ### Without a phone
 
 If the Wi-Fi gives up, the laptop is enough:
 
-| Input                | Effect                          |
-| -------------------- | ------------------------------- |
-| Click on a door      | opens it                        |
-| Arrow keys           | move the marker                 |
-| Digits               | mark the door with that number  |
-| `Enter` or `Space`   | open the marked door, or "Next" |
-| `M`                  | choose the game mode            |
-| `Esc` or `Backspace` | remove the marker               |
-| `Z` or `R`           | open a random door              |
-| `S` or `A`           | skip: draw the door again       |
-| `P`                  | start or end a break            |
-| `U`                  | undo                            |
-| `F`                  | full screen on and off          |
-| `L`                  | show or hide the list of gifts  |
+| Input                     | Effect                                   |
+| ------------------------- | ---------------------------------------- |
+| Click on a door or parcel | opens it                                 |
+| Arrow keys                | move the marker                          |
+| Digits                    | mark the door or parcel with that number |
+| `Enter` or `Space`        | open what is marked, or "Next"           |
+| `M`                       | choose the game mode                     |
+| `Esc` or `Backspace`      | remove the marker                        |
+| `Z` or `R`                | open a random door or parcel             |
+| `S` or `A`                | skip: draw again for somebody else       |
+| `P`                       | start or end a break                     |
+| `U`                       | undo                                     |
+| `F`                       | full screen on and off                   |
+| `L`                       | show or hide the list of gifts           |
 
-In a reindeer race there are no doors to mark: `Enter` or `Space` starts the next race.
+In a reindeer race there is nothing to mark: `Enter` or `Space` starts the next race.
 
 ## Tips for the evening
 
@@ -232,7 +332,8 @@ In a reindeer race there are no doors to mark: `Enter` or `Space` starts the nex
 
 ## Troubleshooting
 
-**The phone cannot open the page.**
+<details>
+<summary><b>The phone cannot open the page</b></summary>
 
 - The phone symbol on the TV page shows whether a device is connected, and lists what to check if none is.
 - Phone and laptop must be in the same network. Guest Wi-Fi often isolates devices from each other; use the normal Wi-Fi.
@@ -240,17 +341,49 @@ In a reindeer race there are no doors to mark: `Enter` or `Space` starts the nex
 - Podman on Windows hands the app only to `localhost`, so the page opens on the laptop but not on the phone. Two commands fix that: [Podman on Windows](docs/podman-on-windows.md).
 - Check the address: it is the IPv4 address of the laptop, followed by `:8080/remote`.
 
-**The QR code shows `localhost`.** The phone would look for the app on itself. Enter the address of the laptop under the phone symbol, or set `PUBLIC_HOST`.
+</details>
 
-**The page only shows `forbidden-host` when opened by name.** For protection against DNS rebinding the app only answers to IP addresses, `localhost` and the name in `PUBLIC_HOST`. Put the name you use into `PUBLIC_HOST`.
+<details>
+<summary><b>The QR code shows <code>localhost</code></b></summary>
 
-**No sound.** Click once on the TV page, check the speaker symbol at the top right and the volume of laptop and TV. With HDMI, the laptop has to send its sound to the TV.
+The phone would look for the app on itself. Enter the address of the laptop under the phone symbol, or set `PUBLIC_HOST`.
 
-**The remote says "The TV is not connected" ("Der Fernseher ist nicht verbunden").** The TV page is closed or the laptop is asleep. Open <http://localhost:8080> on the laptop again; the game continues where it stopped.
+</details>
 
-**The container keeps restarting on Linux.** `docker compose logs` then says that the data folder is not writable. Run `sudo chown -R 1000:1000 data` (rootless Podman: `podman unshare chown -R 1000:1000 data`).
+<details>
+<summary><b>The page only shows <code>forbidden-host</code> when opened by name</b></summary>
 
-**Port 8080 is already in use.** Set `PORT` in `.env` to a free port.
+For protection against DNS rebinding the app only answers to IP addresses, `localhost` and the name in `PUBLIC_HOST`. Put the name you use into `PUBLIC_HOST`.
+
+</details>
+
+<details>
+<summary><b>No sound</b></summary>
+
+Click once on the TV page, check the speaker symbol at the top right and the volume of laptop and TV. With HDMI, the laptop has to send its sound to the TV.
+
+</details>
+
+<details>
+<summary><b>The remote says "The TV is not connected" ("Der Fernseher ist nicht verbunden")</b></summary>
+
+The TV page is closed or the laptop is asleep. Open <http://localhost:8080> on the laptop again; the game continues where it stopped.
+
+</details>
+
+<details>
+<summary><b>The container keeps restarting on Linux</b></summary>
+
+`docker compose logs` then says that the data folder is not writable. Run `sudo chown -R 1000:1000 data` (rootless Podman: `podman unshare chown -R 1000:1000 data`).
+
+</details>
+
+<details>
+<summary><b>Port 8080 is already in use</b></summary>
+
+Set `PORT` in `.env` to a free port, or change the left number of `-p` in the one-line command.
+
+</details>
 
 ## Security and privacy
 
@@ -275,3 +408,5 @@ Bundled third-party work:
 - [GSAP](https://gsap.com/) drives the animations. It is free to use under the [GSAP standard license](https://gsap.com/standard-license), which is not an open source license. Read it before you reuse the bundled code elsewhere.
 - The typefaces [Gloock](https://fonts.google.com/specimen/Gloock) (door numbers and initials), [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/) (headlines and names, chosen for readers with low vision) and [Figtree](https://fonts.google.com/specimen/Figtree) (everything else) are bundled through [Fontsource](https://fontsource.org/) under the SIL Open Font License 1.1.
 - All sounds are generated in the browser. The app ships no audio files. The carol tunes are old melodies in the public domain.
+
+<p align="center"><a href="#start-it-with-one-command">↑ Back to the top</a></p>

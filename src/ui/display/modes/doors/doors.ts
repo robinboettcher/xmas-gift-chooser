@@ -11,7 +11,7 @@ import type { Door, Player } from '../../../../core/types';
 import { avatar, colorIndexOf, photoOf } from '../../../avatar';
 import { h } from '../../../dom';
 import { attrs, onLanguage, t } from '../../../i18n';
-import { bestGrid, doorTone } from '../../../layout';
+import { bestGrid, doorTone, neighbourDoor } from '../../../layout';
 import { BOUNCY, LIVELY, SMOOTH } from '../../fx/spring';
 import { finished, type GameMode, type ModeContext, type Show } from '../../mode';
 import type { Box } from '../../reveal';
@@ -184,6 +184,17 @@ export class DoorsMode implements GameMode {
     this.selected = number;
     if (number !== null) this.doors.get(number)?.classList.add('is-selected');
     this.grid.classList.toggle('has-selection', number !== null);
+  }
+
+  neighbour(from: number | null, key: string): number | null {
+    const doors = this.ctx.game()?.doors ?? [];
+    return neighbourDoor(
+      doors.map((door) => door.number),
+      new Set(doors.filter((door) => door.openedBy === undefined).map((door) => door.number)),
+      this.columns,
+      from,
+      key,
+    );
   }
 
   /** Marks the door whose photo is on its way or in the reveal. */

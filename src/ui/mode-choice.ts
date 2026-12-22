@@ -1,7 +1,7 @@
 /**
- * The choice of how the evening is played: doors or reindeer race, a free
- * draw or rounds. The TV page and the remote show the same two switches.
- * Both can change in the middle of a game.
+ * The choice of how the evening is played: doors, reindeer race or parcels
+ * under the tree, a free draw or rounds. The setup, the TV page and the
+ * remote show the same two switches. Both can change in the middle of a game.
  */
 import type { Mode } from '../shared/schema';
 import { h } from './dom';
@@ -53,6 +53,7 @@ export function modeChoice(handlers: {
     [
       { value: 'doors', label: (m) => m.mode.doors },
       { value: 'race', label: (m) => m.mode.race },
+      { value: 'tree', label: (m) => m.mode.tree },
     ],
     handlers.onMode,
   );
@@ -82,7 +83,7 @@ export function modeChoice(handlers: {
     for (const [rounds, button] of order.buttons) {
       button.setAttribute('aria-pressed', String(rounds === state.rounds));
     }
-    look.text.textContent = state.mode === 'race' ? t().mode.raceText : t().mode.doorsText;
+    look.text.textContent = t().mode[`${state.mode}Text`];
     order.text.textContent = state.rounds ? t().mode.roundsText : t().mode.freeText;
   };
   render();

@@ -464,3 +464,49 @@ html.remote {
   width: min(52vw, 14rem);
   aspect-ratio: 224 / 194;
 }
+
+/* ---------- parcels under the tree: the same grid, wrapped as gifts ---------- */
+
+.r-calendar--parcels .rdoor:not(.is-open)::before {
+  inset: 0 42%;
+  border: 0;
+  border-radius: 0;
+  background: var(--ribbon);
+  opacity: 1;
+}
+
+.r-calendar--parcels .rdoor:not(.is-open)::after {
+  content: '';
+  position: absolute;
+  inset: 42% 0;
+  background: var(--ribbon);
+}
+
+.r-calendar--parcels .rdoor {
+  overflow: hidden;
+}
+
+.r-calendar--parcels .rdoor--cranberry {
+  --ribbon: var(--gold);
+}
+.r-calendar--parcels .rdoor--paper,
+.r-calendar--parcels .rdoor--gold {
+  --ribbon: var(--cranberry);
+}
+.r-calendar--parcels .rdoor--fir {
+  --ribbon: var(--paper);
+}
+
+.r-calendar--parcels .rdoor:not(.is-open) .rdoor__number {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 62%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 0 0 0 max(2px, calc(var(--door) * 0.025)) var(--ribbon);
+  color: var(--ink);
+  font-size: calc(var(--door) * 0.36);
+}

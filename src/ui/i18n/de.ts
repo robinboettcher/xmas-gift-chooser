@@ -1,4 +1,5 @@
 /** German wording of the interface. The English file must offer the same entries. */
+import type { Mode } from '../../shared/schema';
 
 /** A line of text in which one part (a name or a number) is emphasised. */
 export interface StatusLine {
@@ -78,8 +79,8 @@ export const de = {
         ? `${names[0]} setzt aus`
         : `${names.slice(0, -1).join(', ')} und ${names[names.length - 1]} setzen aus`,
     pausedText: 'Gleich geht es weiter.',
-    /** somebody asked for another look in the middle of a show */
-    afterThisGift: 'Das geht nach diesem Geschenk',
+    /** somebody asked for another look in the middle of a show: it follows by itself */
+    afterThisGift: 'Die Darstellung wechselt nach diesem Geschenk',
   },
 
   /** the choice of how the evening is played */
@@ -87,8 +88,11 @@ export const de = {
     look: 'Darstellung',
     doors: 'Türchen',
     race: 'Rentier-Rennen',
+    tree: 'Unterm Baum',
     doorsText: 'Jedes Geschenk ist ein Türchen. Wer dran war, sucht das nächste aus.',
     raceText: 'Für jedes Geschenk läuft ein Rennen. Wessen Rentier gewinnt, packt aus.',
+    treeText:
+      'Jedes Geschenk ist ein Päckchen unter dem Baum. Wer dran war, sucht das nächste aus.',
     order: 'Reihenfolge',
     free: 'Zufall',
     rounds: 'Runden',
@@ -99,6 +103,7 @@ export const de = {
     betweenGifts: 'Beides lässt sich jederzeit ändern, die Darstellung zwischen zwei Geschenken.',
     nowDoors: 'Weiter mit den Türchen',
     nowRace: 'Weiter mit dem Rentier-Rennen',
+    nowTree: 'Weiter unter dem Baum',
     nowRounds: 'Ab jetzt in Runden',
     nowFree: 'Ab jetzt wieder frei gelost',
   },
@@ -127,6 +132,33 @@ export const de = {
       `Geschenk ${number}: ${name} darf ein Geschenk auspacken`,
     undone: 'Das letzte Rennen zählt nicht',
     noneYet: 'Es ist noch kein Geschenk ausgepackt',
+  },
+
+  /** the parcels under the tree: the same sentences as for the doors of the calendar */
+  tree: {
+    scene: 'Päckchen unter dem Baum',
+    label: (parcel: number): string => `Päckchen ${parcel}`,
+    opened: (parcel: number, name: string): string => `Päckchen ${parcel}, geöffnet: ${name}`,
+    opening: (parcel: number): string => `Päckchen ${parcel} geht auf …`,
+    first: 'Wer sucht das erste Päckchen aus?',
+    chooses: (name: string): StatusLine => ({
+      before: '',
+      strong: name,
+      after: ' sucht das nächste Päckchen aus',
+    }),
+    typed: (digits: string): StatusLine => ({
+      before: 'Päckchen ',
+      strong: digits,
+      after: ' – mit Enter öffnen',
+    }),
+    revealLabel: (parcel: number, name: string): string =>
+      `Päckchen ${parcel}: ${name} darf ein Geschenk auspacken`,
+    unknown: (parcel: number): string => `Päckchen ${parcel} gibt es nicht`,
+    alreadyOpen: (parcel: number): string => `Päckchen ${parcel} ist schon offen`,
+    noneOpen: 'Es ist noch kein Päckchen offen',
+    closedAgain: (parcel: number): string => `Päckchen ${parcel} ist wieder zu`,
+    random: 'Zufälliges Päckchen',
+    open: (parcel: number): string => `Päckchen ${parcel} öffnen`,
   },
 
   display: {
@@ -194,8 +226,10 @@ export const de = {
     start: 'Kalender starten',
     startNew: 'Neuen Kalender starten',
     save: 'Speichern',
-    summary: (people: number, doors: number): string =>
-      `${people === 1 ? '1 Person' : `${people} Personen`}, ${doors} Türchen`,
+    summary: (people: number, gifts: number, mode: Mode): string =>
+      `${people === 1 ? '1 Person' : `${people} Personen`}, ${gifts} ${
+        { doors: 'Türchen', race: gifts === 1 ? 'Geschenk' : 'Geschenke', tree: 'Päckchen' }[mode]
+      }`,
     nameMissing: 'Bitte einen Namen eintragen',
     tooFewPeople: 'Bitte mindestens zwei Personen eintragen',
     fewerGifts: 'Ein Geschenk weniger',
@@ -237,6 +271,8 @@ export const de = {
     photoTooLarge: 'Ein Foto ist zu groß.',
     photoNotSaved: 'Ein Foto konnte nicht gespeichert werden.',
     saveFailed: 'Das Speichern hat nicht geklappt. Bitte noch einmal versuchen.',
+    /** above the choice of the game mode, below the list of people */
+    modeTitle: 'Wie wird gespielt?',
     structuralText:
       'Jemand, der schon ausgepackt hat, wurde entfernt oder hat jetzt weniger Geschenke als bereits ausgepackt. Dafür beginnt ein neuer Kalender, alle geöffneten Türchen werden wieder geschlossen.',
   },

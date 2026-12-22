@@ -2,6 +2,9 @@
  * A game mode is a "skin" on top of the draw: it shows who was drawn, it
  * never decides it. The TV page talks to every mode through `GameMode` and
  * hands it the `ModeContext`; the party can change the mode between two gifts.
+ *
+ * Three modes exist: the doors of the calendar, the reindeer race, and the
+ * parcels under the tree.
  */
 import type { GameState, Player } from '../../core/types';
 import type { StatusLine } from '../i18n';
@@ -53,6 +56,11 @@ export interface GameMode {
   render(): void;
   /** Marks a door, or none. */
   setSelected(door: number | null): void;
+  /**
+   * The closed door an arrow key moves the marker to, null if it stays where
+   * it is. Without a marker the first closed door is taken.
+   */
+  neighbour(from: number | null, key: string): number | null;
   /** Marks the door whose photo is on its way or in the reveal. */
   setAway(door: number | null): void;
   /** Somebody else takes over the gift behind the standing reveal. */

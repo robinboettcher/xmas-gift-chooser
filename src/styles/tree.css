@@ -1,0 +1,417 @@
+/*
+ * Parcels under the Christmas tree on the TV page. Sizes follow --parcel, the
+ * edge of the square every parcel has for itself, which tree.ts sets so that
+ * the pile fits below the tree.
+ */
+
+.tree-area {
+  --parcel: 6rem;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* the parcel that opens flies to the middle of the screen, across the sidebar */
+.tree-area.is-showing {
+  z-index: 2;
+}
+
+/* ---------- the tree behind the pile ---------- */
+
+.tree {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* it stands in the pile: the parcels of the front rows lie before its trunk */
+.tree__fir {
+  position: absolute;
+  bottom: calc(var(--parcel) * 0.55);
+  left: 50%;
+  height: calc(100% - var(--parcel) * 0.55);
+  aspect-ratio: 4 / 5;
+  translate: -50% 0;
+}
+
+.fir {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* warm light on the floor under the parcels */
+.tree__floor {
+  position: absolute;
+  right: -3%;
+  bottom: -4%;
+  left: -3%;
+  height: calc(var(--parcel) * 1.5);
+  background: radial-gradient(ellipse 50% 100% at 50% 100%, rgb(224 169 59 / 0.2), transparent 72%);
+}
+
+/*
+ * The lights blink in three groups. They switch instead of fading: a fade
+ * would make the browser draw the whole tree again for every frame.
+ */
+.fir__light {
+  animation: blink 3.6s step-end infinite;
+}
+
+.fir__light:nth-of-type(3n) {
+  animation-delay: -1.2s;
+}
+
+.fir__light:nth-of-type(3n + 1) {
+  animation-delay: -2.4s;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+/* at the finale the tree celebrates: the lights blink faster */
+.tree-area.is-finale .fir__light {
+  animation-duration: 1.2s;
+}
+
+/* ---------- the pile ---------- */
+
+.pile {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.pile__row {
+  display: flex;
+  justify-content: center;
+}
+
+/* every row lies a little before the one behind it */
+.pile__row + .pile__row {
+  margin-top: calc(var(--parcel) * -0.07);
+}
+
+/* one sheet in the colour of the night darkens everything but the parcel that opens */
+.tree-dim {
+  position: absolute;
+  inset: -100vmax;
+  z-index: 2;
+  background: var(--night);
+  opacity: 0;
+  pointer-events: none;
+  will-change: opacity;
+}
+
+/* the light of the opening shines above that sheet and behind the parcel */
+.tree-area > :is(.rays, .flash) {
+  z-index: 2;
+}
+
+/* ---------- a parcel ---------- */
+
+.parcel {
+  position: relative;
+  width: var(--parcel);
+  height: var(--parcel);
+  cursor: pointer;
+  /* lift and scale use their own properties, GSAP owns "transform" */
+  transition:
+    scale var(--calm) var(--ease-out),
+    translate var(--calm) var(--ease-out);
+}
+
+.parcel.is-open {
+  cursor: default;
+}
+
+.parcel.is-active {
+  z-index: 3;
+}
+
+.parcel--cranberry {
+  --tone: var(--cranberry);
+  --tone-ink: var(--paper);
+  --ribbon: var(--gold);
+}
+.parcel--paper {
+  --tone: var(--paper);
+  --tone-ink: #7c1d2a;
+  --ribbon: var(--cranberry);
+}
+.parcel--fir {
+  --tone: #2a8163;
+  --tone-ink: var(--paper);
+  --ribbon: var(--paper);
+}
+.parcel--gold {
+  --tone: var(--gold);
+  --tone-ink: var(--ink);
+  --ribbon: var(--cranberry);
+}
+
+/* three outlines: broad, tall and flat */
+.parcel--shape0 {
+  --w: 0.9;
+  --h: 0.8;
+}
+.parcel--shape1 {
+  --w: 0.76;
+  --h: 0.86;
+}
+.parcel--shape2 {
+  --w: 0.98;
+  --h: 0.72;
+}
+
+/* box, lid and bow as one: this is what flies to the middle of the screen */
+.parcel__lift {
+  position: absolute;
+  bottom: 2%;
+  left: 50%;
+  width: calc(var(--parcel) * var(--w));
+  height: calc(var(--parcel) * var(--h));
+  margin-left: calc(var(--parcel) * var(--w) / -2);
+  rotate: var(--tilt, 0deg);
+}
+
+.parcel__lift.is-moving {
+  will-change: transform;
+}
+
+/* light from inside the box */
+.parcel__glow {
+  position: absolute;
+  inset: -22%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    var(--fx-light, #ffd27a) 0%,
+    color-mix(in srgb, var(--fx-light, #ffd27a) 40%, transparent) 38%,
+    transparent 70%
+  );
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* the photo waits inside the box, behind its front, and rises out of it */
+.parcel__photo {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 86%;
+  aspect-ratio: 1;
+  /* percentages of a margin count from the width, also at the top */
+  margin: -43% 0 0 -43%;
+  pointer-events: none;
+}
+
+.parcel__photo:empty {
+  display: none;
+}
+
+.avatar--parcel {
+  width: 100%;
+  height: 100%;
+}
+
+.parcel__box {
+  position: absolute;
+  inset: 20% 3% 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: calc(var(--parcel) * 0.05);
+  background:
+    linear-gradient(155deg, rgb(255 255 255 / 0.14), transparent 42%, rgb(0 0 0 / 0.2)), var(--tone);
+  box-shadow:
+    0 calc(var(--parcel) * 0.03) calc(var(--parcel) * 0.08) rgb(0 0 0 / 0.45),
+    inset 0 1px 0 rgb(255 255 255 / 0.2);
+}
+
+.parcel__lid {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 24%;
+  border-radius: calc(var(--parcel) * 0.045);
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.22), transparent 70%), var(--tone);
+  box-shadow: 0 calc(var(--parcel) * 0.02) calc(var(--parcel) * 0.04) rgb(0 0 0 / 0.4);
+}
+
+/* the ribbon runs down the middle of lid and box */
+.parcel__ribbon {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 16%;
+  margin-left: -8%;
+  background:
+    linear-gradient(
+      90deg,
+      rgb(0 0 0 / 0.16),
+      transparent 30%,
+      rgb(255 255 255 / 0.2) 50%,
+      transparent 70%,
+      rgb(0 0 0 / 0.16)
+    ),
+    var(--ribbon);
+}
+
+.parcel__lid .parcel__ribbon {
+  border-radius: calc(var(--parcel) * 0.045) calc(var(--parcel) * 0.045) 0 0;
+}
+
+/* two loops and a knot */
+.parcel__bow {
+  position: absolute;
+  bottom: 78%;
+  left: 50%;
+  width: 46%;
+  aspect-ratio: 2.1;
+  margin-left: -23%;
+}
+
+.parcel__bow i {
+  position: absolute;
+  top: 0;
+  width: 54%;
+  height: 100%;
+  /* the dark inside of the loop, the ribbon around it */
+  background: color-mix(in srgb, var(--ribbon) 50%, #000);
+  box-shadow: inset 0 0 0 calc(var(--parcel) * 0.035) var(--ribbon);
+}
+
+.parcel__bow i:first-child {
+  left: 0;
+  border-radius: 60% 40% 30% 70% / 60% 50% 50% 40%;
+  rotate: 12deg;
+}
+
+.parcel__bow i:nth-child(2) {
+  right: 0;
+  border-radius: 40% 60% 70% 30% / 50% 60% 40% 50%;
+  rotate: -12deg;
+}
+
+.parcel__bow b {
+  position: absolute;
+  bottom: -6%;
+  left: 50%;
+  width: 24%;
+  aspect-ratio: 1;
+  margin-left: -12%;
+  border-radius: 32%;
+  background: linear-gradient(rgb(0 0 0 / 0.18), rgb(0 0 0 / 0.18)), var(--ribbon);
+}
+
+/* the number stands on a round label, readable on every paper */
+.parcel__number {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: calc(var(--parcel) * 0.5);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow:
+    0 0 0 max(2px, calc(var(--parcel) * 0.02)) var(--ribbon),
+    0 calc(var(--parcel) * 0.02) calc(var(--parcel) * 0.05) rgb(0 0 0 / 0.35);
+  color: var(--ink);
+  font-family: var(--font-door);
+  font-weight: 400;
+  font-size: calc(var(--parcel) * 0.31);
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: lining-nums;
+}
+
+/* ---------- an open parcel: the photo looks out of the box ---------- */
+
+.parcel__slot {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 70%;
+  aspect-ratio: 1;
+  margin-left: -35%;
+}
+
+.parcel__box--open {
+  inset: auto 4% 2%;
+  height: 36%;
+  padding: 0 6%;
+  /* a dark rim at the top: the box is open */
+  box-shadow:
+    0 calc(var(--parcel) * 0.03) calc(var(--parcel) * 0.08) rgb(0 0 0 / 0.45),
+    inset 0 calc(var(--parcel) * 0.045) 0 rgb(0 0 0 / 0.3);
+  rotate: var(--tilt, 0deg);
+}
+
+.parcel__name {
+  max-width: 100%;
+  overflow: hidden;
+  padding-top: calc(var(--parcel) * 0.04);
+  color: var(--tone-ink);
+  font-size: max(1.25rem, calc(var(--parcel) * 0.17));
+  font-weight: 700;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* the photo is on its way to the large reveal or back */
+.parcel.is-away .parcel__slot,
+.parcel.is-away .parcel__name {
+  visibility: hidden;
+}
+
+/* ---------- selection: the parcel lifts a little and gets a golden glow ---------- */
+
+.parcel::after {
+  content: '';
+  position: absolute;
+  inset: calc(var(--parcel) * -0.01);
+  border-radius: calc(var(--parcel) * 0.12);
+  box-shadow:
+    0 0 0 max(0.25rem, calc(var(--parcel) * 0.035)) var(--gold),
+    0 0 calc(var(--parcel) * 0.4) var(--gold-glow);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--quick) ease-out;
+}
+
+.parcel.is-selected {
+  z-index: 2;
+  scale: 1.08;
+  translate: 0 -5%;
+}
+
+.parcel.is-selected::after {
+  opacity: 1;
+  animation: halo 2.6s ease-in-out infinite;
+}
+
+/* ---------- people who ask for less ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .fir__light {
+    animation: none;
+  }
+
+  .parcel {
+    transition: none;
+  }
+
+  .parcel.is-selected::after {
+    animation: none;
+  }
+}

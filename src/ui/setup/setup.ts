@@ -1,15 +1,17 @@
 /**
- * The setup: people, number of gifts, photos. The same view on the TV page
- * and on the remote. Everything is a draft in the browser until it is saved.
+ * The setup: people, number of gifts, photos, and how the evening is played.
+ * The same view on the TV page and on the remote. Everything is a draft in
+ * the browser until it is saved.
  */
 import { ApiError, photoUrl, putConfig, resetEverything, uploadPhoto } from '../../net/api';
-import { LIMITS, type Config, type ConfigInput } from '../../shared/schema';
+import { LIMITS, type Config, type ConfigInput, type Mode } from '../../shared/schema';
 import { avatar } from '../avatar';
 import { confirmDialog } from '../dialog';
 import { clear, h, replace } from '../dom';
 import { onLanguage, t, tx } from '../i18n';
 import { icon } from '../icons';
 import { languageSwitch } from '../language-switch';
+import { modeChoice } from '../mode-choice';
 import { squarePhoto } from './image';
 
 type DraftPhoto = { kind: 'stored'; file: string } | { kind: 'pending'; blob: Blob; url: string };
@@ -24,17 +26,28 @@ interface DraftPlayer {
   photos: DraftPhoto[];
 }
 
+/** How the evening is played: the look of the draw and its order. */
+export interface GameChoice {
+  mode: Mode;
+  rounds: boolean;
+}
+
 export interface SetupOptions {
   variant: 'display' | 'remote';
   config: Config | null;
+  /** what the running game plays, or what a first game starts with */
+  choice: GameChoice;
   /** a calendar is in progress on the TV */
   gameRunning: boolean;
   /** gifts a person has already unwrapped in that calendar */
   unwrapped(playerId: string): number;
   /** shown above the list, e.g. the QR code on the TV */
   intro?: HTMLElement | undefined;
-  /** the configuration was saved */
-  onSaved(config: Config): void;
+  /**
+   * The configuration was saved. The game mode is not part of it: the game
+   * lives on the TV page, which is told about the choice.
+   */
+  onSaved(config: Config, choice: GameChoice): void;
   /** leave without saving */
   onBack(): void;
   /** configuration and photos were deleted */
@@ -69,6 +82,7 @@ export function createSetup(options: SetupOptions): SetupView {
   let config = options.config;
   let gameRunning = options.gameRunning;
   let players: DraftPlayer[] = [];
+  let choice: GameChoice = { ...options.choice };
   let dirty = false;
   let busy = false;
   let showErrors = false;
@@ -151,6 +165,22 @@ export function createSetup(options: SetupOptions): SetupView {
     { class: 'button button--quiet button--danger-text', type: 'button', onclick: resetAll },
     tx((m) => m.setup.resetAll),
   );
+  // the same two switches as during the game, where both can still change
+  const chooser = modeChoice({
+    onMode: (mode) => choose({ ...choice, mode }),
+    onRounds: (rounds) => choose({ ...choice, rounds }),
+  });
+  chooser.render({ ...choice, canSwitchMode: true });
+  const modeSection = h(
+    'section',
+    { class: 'setup__mode', 'aria-labelledby': 'setup-mode' },
+    h(
+      'h2',
+      { class: 'setup__subtitle', id: 'setup-mode' },
+      tx((m) => m.setup.modeTitle),
+    ),
+    chooser.el,
+  );
   const backButton = h(
     'button',
     { class: 'button button--large', type: 'button', onclick: () => options.onBack() },
@@ -191,6 +221,7 @@ export function createSetup(options: SetupOptions): SetupView {
       list,
       listMessage,
       h('div', { class: 'setup__below' }, addButton, sampleButton, resetButton),
+      modeSection,
     ),
     h(
       'footer',
@@ -213,7 +244,7 @@ export function createSetup(options: SetupOptions): SetupView {
 
   /** Updates everything that depends on the draft but does not rebuild inputs. */
   function refresh(): void {
-    summary.textContent = t().setup.summary(players.length, totalDoors());
+    summary.textContent = t().setup.summary(players.length, totalDoors(), choice.mode);
     listMessage.textContent = showErrors ? listError() : '';
     addButton.disabled = busy || players.length >= LIMITS.maxPlayers;
     sampleButton.hidden = config !== null;
@@ -235,6 +266,13 @@ export function createSetup(options: SetupOptions): SetupView {
     dirty = true;
     message.textContent = '';
     refresh();
+  }
+
+  function choose(next: GameChoice): void {
+    if (busy) return;
+    choice = next;
+    chooser.render({ ...choice, canSwitchMode: true });
+    touch();
   }
 
   function personCard(player: DraftPlayer, index: number): HTMLElement {
@@ -588,7 +626,7 @@ export function createSetup(options: SetupOptions): SetupView {
       config = saved;
       dirty = false;
       showErrors = false;
-      options.onSaved(saved);
+      options.onSaved(saved, choice);
     } catch (error) {
       renderList();
       report(error);

@@ -1,4 +1,4 @@
-/** Grid calculations for the calendar. Pure functions. */
+/** Grid calculations for the calendar and the pile of parcels. Pure functions. */
 
 export interface GridFit {
   columns: number;
@@ -118,6 +118,76 @@ export function neighbourDoor(
     }
   }
   return best;
+}
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+/**
+ * The same choice for things that do not sit in a grid, like the parcels
+ * under the tree: `points` are the centres of everything that can be marked.
+ * The nearest one in the direction of the arrow wins, and rather one straight
+ * ahead than one off to the side. Without a marker the first one is taken.
+ */
+export function neighbourAt(
+  points: ReadonlyMap<number, Point>,
+  from: number | null,
+  key: string,
+): number | null {
+  const start = from === null ? undefined : points.get(from);
+  if (!start) return points.keys().next().value ?? null;
+  const dx = key === 'ArrowRight' ? 1 : key === 'ArrowLeft' ? -1 : 0;
+  const dy = key === 'ArrowDown' ? 1 : key === 'ArrowUp' ? -1 : 0;
+  let best: number | null = null;
+  let bestCost = Infinity;
+  for (const [number, point] of points) {
+    if (number === from) continue;
+    const along = (point.x - start.x) * dx + (point.y - start.y) * dy;
+    const across = Math.abs((point.x - start.x) * dy) + Math.abs((point.y - start.y) * dx);
+    // a step of less than a pixel is the same row or column, not a direction
+    if (along < 1) continue;
+    const cost = along + across * 2.5;
+    if (cost < bestCost) {
+      bestCost = cost;
+      best = number;
+    }
+  }
+  return best;
+}
+
+export interface Pile {
+  /** parcels per row, from the back row to the front row */
+  rows: number[];
+  /** edge length of the square each parcel has for itself */
+  size: number;
+}
+
+/**
+ * Stacks parcels into a pile: every row towards the back is one parcel
+ * shorter than the row in front of it, and what is left over lies at the
+ * very back. Picks the number of rows that makes the parcels as large as
+ * possible while the pile fits into the given area.
+ */
+export function pile(count: number, width: number, height: number): Pile {
+  const parcels = Math.max(1, count);
+  let best: Pile = { rows: [parcels], size: 0 };
+  for (let rowCount = 1; rowCount <= parcels; rowCount++) {
+    // the shortest front row whose pile holds everything
+    const front = Math.ceil(parcels / rowCount + (rowCount - 1) / 2);
+    if (front < rowCount) break;
+    const rows: number[] = [];
+    let left = parcels;
+    for (let row = 0; row < rowCount && left > 0; row++) {
+      const here = Math.min(left, front - row);
+      rows.unshift(here);
+      left -= here;
+    }
+    const size = Math.min(width / front, height / rows.length);
+    if (size > best.size) best = { rows, size };
+  }
+  return { rows: best.rows, size: Math.max(0, Math.floor(best.size)) };
 }
 
 export type DoorTone = 'paper' | 'cranberry' | 'fir' | 'gold';
