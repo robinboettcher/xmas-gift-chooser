@@ -34,6 +34,8 @@ The app speaks English and German. The screenshots show the built-in sample data
 - One door per gift. Behind each door waits a person, drawn at the moment the door opens.
 - Fair draw: everybody unwraps exactly as many gifts as were entered, and nobody is up twice in a row unless it cannot be avoided.
 - A small show for every door with light, particles and sound. Looks and tunes change from door to door, the last door gets a longer moment, and a finale closes the evening.
+- Two ways to play, switchable in the middle of the evening: the calendar with doors, or a **reindeer race** in which everybody's reindeer runs and the winner unwraps.
+- Two orders of the draw: by chance, or in **rounds**, where everybody has a turn before somebody is up again.
 - Optional photos. With several photos per person, the calendar shows a different one each time.
 - Remote control in the browser of any phone or tablet (iOS and Android). Nothing to install, several devices at once.
 - Setup inside the app, on the laptop or on the phone. No files to edit.
@@ -169,7 +171,7 @@ The names of buttons are given in English, with the German ones in brackets.
 3. Press **Next** (**Weiter**). The person who was just drawn picks the next door.
 4. After the last door the calendar says "Merry Christmas!" ("Frohe Weihnachten!"). **New calendar** (**Neuer Kalender**) starts over with new doors.
 
-The menu (`···`) on the remote offers a random door, undo, a break, the list of people, a new calendar, hiding the list of gifts and the other language. Undo takes back the last door, as often as you like, also while a door is opening.
+The menu (`···`) on the remote offers a random door, undo, the game mode, a break, the list of people, a new calendar, hiding the list of gifts and the other language. Undo takes back the last door, as often as you like, also while a door is opening.
 
 If the person who was drawn is not in the room, press **Skip** (**Aussetzen**) instead of **Next**, or the key `S` or `A`. The door is drawn again among the others, and the person keeps the gift for a later door. The button disappears when nobody else has a gift left.
 
@@ -178,6 +180,25 @@ For dinner, choose **Break** (**Pause**): the pause symbol at the top of the TV,
 People, gift counts and photos can be changed during the evening, and the open doors stay open. A gift that turns up late gets a new door at the end of the calendar; a gift that was counted twice takes a closed door away. Only removing somebody who already unwrapped a gift, or giving them fewer gifts than they unwrapped, starts a new calendar, after a confirmation.
 
 For more suspense, hide the list of gifts: with the button in the top corner of the list on the TV, the key `L` or the menu of the remote. The TV then shows neither the list at the side nor how many gifts are left for the person who was just drawn. A button in the bar at the top of the TV brings the list back.
+
+### Game modes
+
+![The reindeer race on the TV: one lane per person, the finish at the right](docs/screenshot-race.jpg)
+
+**Game mode** (**Spielart**) holds two switches. It opens with the flag at the top of the TV, the key `M` or the menu of the remote.
+
+| Switch                      | Choice                                 | What happens                                                                                                                                     |
+| --------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Look** (**Darstellung**)  | **Doors** (**Türchen**)                | The calendar: somebody picks a door, and it shows who is next.                                                                                   |
+|                             | **Reindeer race** (**Rentier-Rennen**) | Everybody with a gift left has a reindeer at the start. **Start the race** (**Rennen starten**) sends them off, and whose reindeer wins unwraps. |
+| **Order** (**Reihenfolge**) | **By chance** (**Zufall**)             | A free draw. Who has more gifts left is drawn more often, but never twice in a row unless it cannot be avoided.                                  |
+|                             | **Rounds** (**Runden**)                | Everybody has a turn before somebody is up again. Within a round the order is drawn.                                                             |
+
+Both can change during the evening and nothing is lost. The order changes at any time and applies from the next gift. The look changes between two gifts: gifts from a race show as open doors in the calendar, and the race continues with whoever has gifts left. A new calendar keeps both choices.
+
+Two things to know about rounds. If the gift counts differ, the people with the most gifts unwrap the last ones among themselves. And if rounds are switched on late, whoever has unwrapped the fewest gifts catches up first.
+
+The race is a show: the winner is drawn fairly before the start, exactly as with a door. Skip, undo, breaks and late gifts work in the race as they do in the calendar.
 
 ### Without a phone
 
@@ -189,6 +210,7 @@ If the Wi-Fi gives up, the laptop is enough:
 | Arrow keys           | move the marker                 |
 | Digits               | mark the door with that number  |
 | `Enter` or `Space`   | open the marked door, or "Next" |
+| `M`                  | choose the game mode            |
 | `Esc` or `Backspace` | remove the marker               |
 | `Z` or `R`           | open a random door              |
 | `S` or `A`           | skip: draw the door again       |
@@ -196,6 +218,8 @@ If the Wi-Fi gives up, the laptop is enough:
 | `U`                  | undo                            |
 | `F`                  | full screen on and off          |
 | `L`                  | show or hide the list of gifts  |
+
+In a reindeer race there are no doors to mark: `Enter` or `Space` starts the next race.
 
 ## Tips for the evening
 

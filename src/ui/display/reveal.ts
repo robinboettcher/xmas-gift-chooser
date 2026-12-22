@@ -7,11 +7,14 @@
 import gsap from 'gsap';
 import { avatar } from '../avatar';
 import { h, prefersReducedMotion, replace } from '../dom';
-import { attrs, t, tx } from '../i18n';
+import { attrs, tx } from '../i18n';
 import { LIVELY, SMOOTH } from './fx/spring';
 
 export interface RevealContent {
-  door: number;
+  /** above the name: the number of the door, or of the gift in a race */
+  title: string;
+  /** the whole reveal as one sentence, for screen readers */
+  label: string;
   name: string;
   photo: string | undefined;
   colorIndex: number;
@@ -146,13 +149,13 @@ export class Reveal {
 
   /** Writes the lines around the name, also again after the language changed. */
   relabel(content: RevealContent): void {
-    this.door.textContent = t().game.doorLabel(content.door);
+    this.door.textContent = content.title;
     this.note.textContent = content.note;
     this.note.hidden = content.note === '';
     this.extra.textContent = content.afterwards;
     this.extra.hidden = content.afterwards === '';
     this.pass.hidden = !content.canPass;
-    this.content.setAttribute('aria-label', t().game.revealLabel(content.door, content.name));
+    this.content.setAttribute('aria-label', content.label);
   }
 
   /** The window changed its size: the name is measured again. */

@@ -1,5 +1,5 @@
 /** Lines of text that depend on the state of the game, in the current language. */
-import { findDoor, isFinished, lastDrawn, openedCount, remainingFor } from '../core/game';
+import { findDoor, isFinished, lastDrawn, modeOf, openedCount, remainingFor } from '../core/game';
 import type { GameState, Player } from '../core/types';
 import { h, replace } from './dom';
 import { t, type StatusLine } from './i18n';
@@ -17,12 +17,29 @@ export function statusLine(
   players: readonly Player[],
   opening: number | null,
 ): StatusLine {
-  const { game } = t();
-  if (opening !== null) return plain(game.opening(opening));
+  const { game, race } = t();
+  const racing = modeOf(state) === 'race';
+  if (opening !== null) return plain(racing ? race.running : game.opening(opening));
   if (isFinished(state)) return plain(game.allUnwrapped);
   const chooser = lastDrawn(state);
-  if (chooser === undefined) return plain(game.firstDoor);
-  return game.chooses(nameOf(players, chooser));
+  if (chooser === undefined) return plain(racing ? race.first : game.firstDoor);
+  const name = nameOf(players, chooser);
+  return racing ? race.starts(name) : game.chooses(name);
+}
+
+/**
+ * What stands above the name in the large reveal: the number of the door,
+ * or in a race, where nobody chose a door, the how-manieth gift this is.
+ */
+export function giftTitle(state: GameState, door: number): string {
+  if (modeOf(state) !== 'race') return t().game.doorLabel(door);
+  return t().race.gift(state.history.indexOf(door) + 1);
+}
+
+/** The same for screen readers, as a whole sentence with the name. */
+export function giftLabel(state: GameState, door: number, name: string): string {
+  if (modeOf(state) !== 'race') return t().game.revealLabel(door, name);
+  return t().race.revealLabel(state.history.indexOf(door) + 1, name);
 }
 
 /** Writes a status line into its heading, with the name set off. */

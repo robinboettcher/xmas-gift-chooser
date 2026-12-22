@@ -23,6 +23,8 @@ export const en: Messages = {
     pass: 'Skip',
     pause: 'Break',
     resume: 'Continue',
+    gameMode: 'Game mode',
+    startRace: 'Start the race',
   },
 
   game: {
@@ -56,6 +58,47 @@ export const en: Messages = {
         ? `${names[0]} sits this one out`
         : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} sit this one out`,
     pausedText: 'We will be right back.',
+    afterThisGift: 'That works after this gift',
+  },
+
+  mode: {
+    look: 'Look',
+    doors: 'Doors',
+    race: 'Reindeer race',
+    doorsText: 'Every gift is a door. Whoever just had their turn picks the next one.',
+    raceText: 'Every gift is a race. Whoever owns the winning reindeer unwraps it.',
+    order: 'Order',
+    free: 'Random',
+    rounds: 'Rounds',
+    freeText:
+      'A free draw: whoever has more gifts left is drawn more often, but never twice in a row.',
+    roundsText:
+      'Everybody has a turn before anybody has the next one. Whoever unwrapped less catches up first.',
+    betweenGifts: 'Both can change at any time, the look between two gifts.',
+    nowDoors: 'On with the doors',
+    nowRace: 'On with the reindeer race',
+    nowRounds: 'Rounds from now on',
+    nowFree: 'A free draw again from now on',
+  },
+
+  race: {
+    track: 'Race track',
+    finish: 'Finish',
+    first: 'Who starts the first race?',
+    starts: (name) => ({ before: '', strong: name, after: ' starts the next race' }),
+    running: 'The race is on …',
+    ready: 'On your marks …',
+    set: 'Get set …',
+    go: 'Go!',
+    leads: (name) => ({ before: '', strong: name, after: ' is in the lead' }),
+    stumbles: (name) => ({ before: '', strong: name, after: ' stumbles!' }),
+    solo: (name) => ({ before: '', strong: name, after: ' runs alone' }),
+    neckAndNeck: 'Neck and neck!',
+    wins: (name) => ({ before: '', strong: name, after: ' wins!' }),
+    gift: (number) => `Gift ${number}`,
+    revealLabel: (number, name) => `Gift ${number}: ${name} gets to unwrap a gift`,
+    undone: 'The last race does not count',
+    noneYet: 'No gift is unwrapped yet',
   },
 
   display: {
@@ -181,7 +224,7 @@ export const en: Messages = {
     editPlayers: 'Edit players',
     hideGifts: 'Hide the gift list on the TV',
     showGifts: 'Show the gift list on the TV',
-    passHint: 'Not in the room? Then the door is drawn again.',
+    passHint: 'Not in the room? Then there is a new draw.',
     pausedText: 'The TV shows the break picture.',
   },
 };

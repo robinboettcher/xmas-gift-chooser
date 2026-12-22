@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { drawPlayer, pickPhoto, shuffle, type Candidate } from './draw';
+import { candidates, drawPlayer, pickPhoto, shuffle, type Candidate } from './draw';
 import { seededRng } from './testing';
 
 /** Draws until nobody has a gift left and returns the order. */
@@ -181,5 +181,119 @@ describe('shuffle', () => {
     expect(input).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
     expect([...result].sort((a, b) => a - b)).toEqual(input);
     expect(result).not.toEqual(input);
+  });
+});
+
+/** Like drawAll, but in rounds. */
+function drawRounds(gifts: number[], seed: number, unwrapped: number[] = []): string[] {
+  const rng = seededRng(seed);
+  const pool = gifts.map((remaining, i) => ({
+    id: `p${i}`,
+    remaining,
+    unwrapped: unwrapped[i] ?? 0,
+  }));
+  const order: string[] = [];
+  while (pool.some((p) => p.remaining > 0)) {
+    const id = drawPlayer(pool, order[order.length - 1], rng, true);
+    const drawn = pool.find((p) => p.id === id);
+    if (!drawn) throw new Error(`unknown player ${id}`);
+    drawn.remaining--;
+    drawn.unwrapped++;
+    order.push(id);
+  }
+  return order;
+}
+
+describe('drawPlayer in rounds', () => {
+  it('gives everybody a turn before anybody has the next one', () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const order = drawRounds([3, 3, 3, 3], seed);
+      for (let round = 0; round < 3; round++) {
+        expect(new Set(order.slice(round * 4, round * 4 + 4)).size).toBe(4);
+      }
+    }
+  });
+
+  it('draws everybody exactly as often as they have gifts', () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const gifts = [1, 4, 2, 6, 3];
+      const order = drawRounds(gifts, seed);
+      gifts.forEach((n, i) => expect(count(order, `p${i}`)).toBe(n));
+    }
+  });
+
+  it('lets people with fewer gifts drop out of the later rounds', () => {
+    for (let seed = 1; seed <= 100; seed++) {
+      const order = drawRounds([1, 2, 3], seed);
+      expect(new Set(order.slice(0, 3)).size).toBe(3);
+      expect(new Set(order.slice(3, 5))).toEqual(new Set(['p1', 'p2']));
+      expect(order[5]).toBe('p2');
+    }
+  });
+
+  it('does not start a round with the person who ended the last one', () => {
+    for (let seed = 1; seed <= 300; seed++) {
+      const order = drawRounds([4, 4, 4], seed);
+      expect(repeats(order)).toBe(0);
+    }
+  });
+
+  it('mixes the order from round to round', () => {
+    const firsts = new Set<string>();
+    const orders = new Set<string>();
+    for (let seed = 1; seed <= 200; seed++) {
+      const order = drawRounds([2, 2, 2, 2], seed);
+      firsts.add(order[0] as string);
+      orders.add(order.slice(0, 4).join());
+    }
+    expect(firsts.size).toBe(4);
+    expect(orders.size).toBeGreaterThan(12);
+  });
+
+  it('lets whoever is behind catch up when rounds start late', () => {
+    // p0 has unwrapped three gifts already, p1 one, p2 none
+    for (let seed = 1; seed <= 100; seed++) {
+      const order = drawRounds([2, 4, 5], seed, [3, 1, 0]);
+      expect(order.slice(0, 2)).toEqual(['p2', 'p1']);
+      // p0 only comes back once the others have caught up to three gifts
+      expect(order.indexOf('p0')).toBeGreaterThanOrEqual(5);
+      expect(new Set(order.slice(5, 8)).size).toBe(3);
+    }
+  });
+});
+
+describe('candidates', () => {
+  const pool: Candidate[] = [
+    { id: 'a', remaining: 2, unwrapped: 1 },
+    { id: 'b', remaining: 2, unwrapped: 0 },
+    { id: 'c', remaining: 0, unwrapped: 0 },
+    { id: 'd', remaining: 1, unwrapped: 0 },
+  ];
+  const ids = (list: Candidate[]): string[] => list.map((p) => p.id);
+
+  it('names everybody with a gift but the person drawn last in a free draw', () => {
+    expect(ids(candidates(pool, 'a'))).toEqual(['b', 'd']);
+    expect(ids(candidates(pool, undefined))).toEqual(['a', 'b', 'd']);
+  });
+
+  it('names only the person with more gifts than everybody else together', () => {
+    const lopsided: Candidate[] = [
+      { id: 'a', remaining: 5 },
+      { id: 'b', remaining: 1 },
+      { id: 'c', remaining: 1 },
+    ];
+    expect(ids(candidates(lopsided, undefined))).toEqual(['a']);
+  });
+
+  it('names those with the fewest gifts unwrapped in rounds', () => {
+    expect(ids(candidates(pool, undefined, true))).toEqual(['b', 'd']);
+    expect(ids(candidates(pool, 'b', true))).toEqual(['d']);
+  });
+
+  it('names nobody when all gifts are unwrapped', () => {
+    const done: Candidate[] = [{ id: 'a', remaining: 0, unwrapped: 2 }];
+    expect(candidates(done, undefined)).toEqual([]);
+    expect(candidates(done, undefined, true)).toEqual([]);
+    expect(() => drawPlayer(done, undefined, seededRng(1), true)).toThrow();
   });
 });

@@ -12,15 +12,21 @@ import {
   isPaused,
   lastDrawn,
   matchesRoster,
+  modeOf,
   newGame,
   openDoor,
   passDoor,
+  playsRounds,
   randomClosedDoor,
   remainingFor,
   setCounts,
+  setMode,
   setPaused,
+  setRounds,
   setSound,
+  settingsOf,
   showsCounts,
+  stillUnwrapping,
   undo,
   unwrappedBy,
 } from './game';
@@ -332,7 +338,7 @@ describe('helpers', () => {
   });
 
   it('carries the choice to hide the counts into a new and an adjusted calendar', () => {
-    expect(showsCounts(newGame(roster(1, 1), seededRng(1), true, false))).toBe(false);
+    expect(showsCounts(newGame(roster(1, 1), seededRng(1), { counts: false }))).toBe(false);
     const secret = setCounts(newGame(roster(2, 2), seededRng(1)), false);
     const grown = adjustGame(secret, roster(2, 3));
     expect(grown && showsCounts(grown)).toBe(false);
@@ -490,5 +496,106 @@ describe('adjustGame', () => {
     if (next && rest.every((r) => r.gifts === unwrappedBy(game, r.id))) {
       expect(isFinished(next)).toBe(true);
     }
+  });
+});
+
+describe('rounds', () => {
+  /** who unwrapped, in the order of the evening */
+  const orderOf = (state: GameState): (string | undefined)[] =>
+    state.history.map((n) => findDoor(state, n)?.openedBy);
+
+  it('are off unless the party chooses them', () => {
+    const game = newGame(roster(2, 2), seededRng(1));
+    expect(playsRounds(game)).toBe(false);
+    expect(playsRounds(setRounds(game, true))).toBe(true);
+    expect(setRounds(game, false)).toBe(game);
+    expect(setRounds(setRounds(game, true), false)).toEqual(game);
+  });
+
+  it('give everybody a turn before anybody has the next one', () => {
+    for (let seed = 1; seed <= 100; seed++) {
+      const rng = seededRng(seed);
+      const done = playAll(setRounds(newGame(roster(3, 3, 3, 3), rng), true), rng);
+      const order = orderOf(done);
+      for (let round = 0; round < 3; round++) {
+        expect(new Set(order.slice(round * 4, round * 4 + 4)).size).toBe(4);
+      }
+      expect(isConsistent(done)).toBe(true);
+    }
+  });
+
+  it('can start in the middle of the evening, then whoever is behind catches up', () => {
+    for (let seed = 1; seed <= 100; seed++) {
+      const rng = seededRng(seed);
+      let game = newGame(roster(4, 4, 4), rng);
+      for (let i = 0; i < 5; i++) game = playRound(game, rng);
+      game = setRounds(game, true);
+      while (!isFinished(game)) {
+        const before = game;
+        game = playRound(game, rng);
+        const drawn = lastDrawn(game) as string;
+        const fewest = Math.min(...stillUnwrapping(before).map((id) => unwrappedBy(before, id)));
+        expect(unwrappedBy(before, drawn)).toBe(fewest);
+      }
+      roster(4, 4, 4).forEach((r) => expect(unwrappedBy(game, r.id)).toBe(4));
+    }
+  });
+
+  it('let the next in line of the round step in for somebody who passes', () => {
+    for (let seed = 1; seed <= 100; seed++) {
+      const rng = seededRng(seed);
+      let game = setRounds(newGame(roster(2, 2, 2), rng), true);
+      game = playRound(game, rng);
+      const first = lastDrawn(game);
+      game = openDoor(game, randomClosedDoor(game, rng) as number, noPhotos, rng);
+      const absent = lastDrawn(game);
+      game = passDoor(game, noPhotos, rng);
+      // two had no turn yet: one passed, so the other one steps in, not the first again
+      expect(lastDrawn(game)).not.toBe(first);
+      expect(lastDrawn(game)).not.toBe(absent);
+      expect(isConsistent(game)).toBe(true);
+    }
+  });
+
+  it('survive a new calendar together with the other choices of the evening', () => {
+    let game = setMode(setRounds(newGame(roster(2, 2), seededRng(1)), true), 'race');
+    game = setCounts(setSound(game, false), false);
+    const next = newGame(roster(2, 2), seededRng(2), settingsOf(game));
+    expect(playsRounds(next)).toBe(true);
+    expect(modeOf(next)).toBe('race');
+    expect(next.sound).toBe(false);
+    expect(showsCounts(next)).toBe(false);
+    expect(settingsOf(newGame(roster(2, 2), seededRng(3), settingsOf(next)))).toEqual(
+      settingsOf(next),
+    );
+  });
+});
+
+describe('mode', () => {
+  it('shows doors unless the party chooses the race', () => {
+    const game = newGame(roster(2, 2), seededRng(1));
+    expect(modeOf(game)).toBe('doors');
+    const race = setMode(game, 'race');
+    expect(modeOf(race)).toBe('race');
+    expect(setMode(race, 'race')).toBe(race);
+    expect(setMode(race, 'doors')).toEqual(game);
+  });
+
+  it('can change in the middle of a game without touching doors or gifts', () => {
+    const rng = seededRng(4);
+    let game = newGame(roster(3, 3), rng);
+    game = playRound(game, rng);
+    const race = setMode(game, 'race');
+    expect(race.doors).toBe(game.doors);
+    expect(race.history).toBe(game.history);
+    expect(isConsistent(playAll(race, rng))).toBe(true);
+  });
+
+  it('names who still has a gift to unwrap', () => {
+    const rng = seededRng(6);
+    let game = newGame(roster(1, 2), rng);
+    expect(stillUnwrapping(game)).toEqual([playerId(1), playerId(2)]);
+    while (unwrappedBy(game, playerId(1)) === 0) game = playRound(game, rng);
+    expect(stillUnwrapping(game)).toEqual(isFinished(game) ? [] : [playerId(2)]);
   });
 });

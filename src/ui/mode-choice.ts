@@ -1,0 +1,91 @@
+/**
+ * The choice of how the evening is played: doors or reindeer race, a free
+ * draw or rounds. The TV page and the remote show the same two switches.
+ * Both can change in the middle of a game.
+ */
+import type { Mode } from '../shared/schema';
+import { h } from './dom';
+import { onLanguage, t, tx, type Messages } from './i18n';
+
+export interface ModeChoiceState {
+  mode: Mode;
+  rounds: boolean;
+  /** false while a show runs: the look only changes between two gifts */
+  canSwitchMode: boolean;
+}
+
+export interface ModeChoice {
+  el: HTMLElement;
+  render(state: ModeChoiceState): void;
+}
+
+type Label = (messages: Messages) => string;
+
+/** One question with a few answers side by side and a sentence about the chosen one. */
+function question<T>(
+  label: Label,
+  options: readonly { value: T; label: Label }[],
+  onChoose: (value: T) => void,
+): { el: HTMLElement; buttons: Map<T, HTMLButtonElement>; text: HTMLElement } {
+  const buttons = new Map<T, HTMLButtonElement>();
+  for (const option of options) {
+    const button = h('button', { class: 'segmented__option', type: 'button' }, tx(option.label));
+    button.addEventListener('click', () => onChoose(option.value));
+    buttons.set(option.value, button);
+  }
+  const text = h('p', { class: 'choice__text' });
+  const el = h(
+    'div',
+    { class: 'choice' },
+    h('h3', { class: 'choice__label' }, tx(label)),
+    h('div', { class: 'segmented', role: 'group' }, ...buttons.values()),
+    text,
+  );
+  return { el, buttons, text };
+}
+
+export function modeChoice(handlers: {
+  onMode(mode: Mode): void;
+  onRounds(rounds: boolean): void;
+}): ModeChoice {
+  const look = question<Mode>(
+    (m) => m.mode.look,
+    [
+      { value: 'doors', label: (m) => m.mode.doors },
+      { value: 'race', label: (m) => m.mode.race },
+    ],
+    handlers.onMode,
+  );
+  const order = question<boolean>(
+    (m) => m.mode.order,
+    [
+      { value: false, label: (m) => m.mode.free },
+      { value: true, label: (m) => m.mode.rounds },
+    ],
+    handlers.onRounds,
+  );
+  const note = h(
+    'p',
+    { class: 'choice__note' },
+    tx((m) => m.mode.betweenGifts),
+  );
+  const el = h('div', { class: 'choices' }, look.el, order.el, note);
+
+  let state: ModeChoiceState = { mode: 'doors', rounds: false, canSwitchMode: true };
+  const render = (next: ModeChoiceState = state): void => {
+    state = next;
+    for (const [mode, button] of look.buttons) {
+      const chosen = mode === state.mode;
+      button.setAttribute('aria-pressed', String(chosen));
+      button.disabled = !chosen && !state.canSwitchMode;
+    }
+    for (const [rounds, button] of order.buttons) {
+      button.setAttribute('aria-pressed', String(rounds === state.rounds));
+    }
+    look.text.textContent = state.mode === 'race' ? t().mode.raceText : t().mode.doorsText;
+    order.text.textContent = state.rounds ? t().mode.roundsText : t().mode.freeText;
+  };
+  render();
+  onLanguage(el, () => render());
+  return { el, render };
+}

@@ -151,6 +151,10 @@ body {
   transform: scale(0.97);
 }
 
+.segmented__option:disabled {
+  opacity: 0.45;
+}
+
 .segmented__option[aria-pressed='true'] {
   background: rgb(243 234 216 / 0.16);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1);
@@ -306,34 +310,44 @@ body {
   filter: brightness(0.1) saturate(0) blur(0.12em);
 }
 
-.avatar[data-color='0'] {
+.avatar[data-color='0'],
+.reindeer[data-color='0'] {
   --avatar-color: #e0a93b;
 }
-.avatar[data-color='1'] {
+.avatar[data-color='1'],
+.reindeer[data-color='1'] {
   --avatar-color: #e58b76;
 }
-.avatar[data-color='2'] {
+.avatar[data-color='2'],
+.reindeer[data-color='2'] {
   --avatar-color: #8fc9a8;
 }
-.avatar[data-color='3'] {
+.avatar[data-color='3'],
+.reindeer[data-color='3'] {
   --avatar-color: #8db8e8;
 }
-.avatar[data-color='4'] {
+.avatar[data-color='4'],
+.reindeer[data-color='4'] {
   --avatar-color: #d9a3d0;
 }
-.avatar[data-color='5'] {
+.avatar[data-color='5'],
+.reindeer[data-color='5'] {
   --avatar-color: #f3ead8;
 }
-.avatar[data-color='6'] {
+.avatar[data-color='6'],
+.reindeer[data-color='6'] {
   --avatar-color: #9ad1d4;
 }
-.avatar[data-color='7'] {
+.avatar[data-color='7'],
+.reindeer[data-color='7'] {
   --avatar-color: #f0d37a;
 }
-.avatar[data-color='8'] {
+.avatar[data-color='8'],
+.reindeer[data-color='8'] {
   --avatar-color: #e8a0a0;
 }
-.avatar[data-color='9'] {
+.avatar[data-color='9'],
+.reindeer[data-color='9'] {
   --avatar-color: #b9c08a;
 }
 
@@ -501,4 +515,87 @@ body {
   .field {
     box-shadow: inset 0 0 0 0.125em var(--paper);
   }
+}
+
+/* ---------- the choice of the game mode, on the TV and on the remote ---------- */
+
+.choices {
+  display: grid;
+  gap: 1.5em;
+  margin-top: 0.5em;
+  text-align: left;
+}
+
+.choice {
+  display: grid;
+  gap: 0.6em;
+  justify-items: start;
+}
+
+.choice__label {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.85em;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.choice__text,
+.choice__note {
+  margin: 0;
+  max-width: 34em;
+  color: var(--muted);
+}
+
+.choice__note {
+  font-size: 0.9em;
+}
+
+/* ---------- the reindeer of the race, drawn in reindeer.ts ---------- */
+
+.reindeer {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* the legs exist once per pose, only those of the current pose show */
+.reindeer__legs {
+  visibility: hidden;
+}
+
+.reindeer[data-pose='stand'] .reindeer__legs--stand,
+.reindeer[data-pose='stretch'] .reindeer__legs--stretch,
+.reindeer[data-pose='gather'] .reindeer__legs--gather,
+.reindeer[data-pose='cheer'] .reindeer__legs--cheer {
+  visibility: visible;
+}
+
+.reindeer__cloth {
+  fill: var(--avatar-color, var(--gold));
+}
+
+.reindeer__collar {
+  fill: none;
+  stroke: var(--avatar-color, var(--gold));
+}
+
+.reindeer__letter {
+  fill: var(--ink);
+  font-family: var(--font-door);
+}
+
+.reindeer__shadow {
+  fill: #000;
+  opacity: 0.28;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* in the air the shadow is smaller and fainter */
+.reindeer[data-pose='stretch'] .reindeer__shadow {
+  opacity: 0.16;
+  transform: scaleX(0.7);
 }

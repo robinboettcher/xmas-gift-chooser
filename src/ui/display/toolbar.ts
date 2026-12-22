@@ -7,6 +7,7 @@ type Text = (messages: Messages) => string;
 
 export interface ToolbarActions {
   random(): void;
+  mode(): void;
   undo(): void;
   pause(): void;
   people(): void;
@@ -34,6 +35,8 @@ export class Toolbar {
   private readonly sound = h('button', { class: 'tool', type: 'button' });
   /** brings the list of gifts back; the button that hides it sits on the list itself */
   private readonly counts: HTMLButtonElement;
+  /** opens a door at random; a race has its own start button */
+  private readonly random: HTMLButtonElement;
 
   constructor(actions: ToolbarActions) {
     this.sound.addEventListener('click', () => {
@@ -46,12 +49,19 @@ export class Toolbar {
       actions.showCounts,
       () => 'L',
     );
+    this.random = tool(
+      (m) => m.common.randomDoor,
+      'dice',
+      actions.random,
+      (m) => m.display.randomKey,
+    );
     this.el.append(
+      this.random,
       tool(
-        (m) => m.common.randomDoor,
-        'dice',
-        actions.random,
-        (m) => m.display.randomKey,
+        (m) => m.common.gameMode,
+        'flag',
+        actions.mode,
+        () => 'M',
       ),
       tool(
         (m) => m.common.undo,
@@ -76,17 +86,18 @@ export class Toolbar {
         () => 'F',
       ),
     );
-    this.render({ sound: true, counts: true });
+    this.render({ sound: true, counts: true, race: false });
   }
 
   /** Brings the buttons that depend on the state in line with it, in the current language. */
-  render(state: { sound: boolean; counts: boolean }): void {
+  render(state: { sound: boolean; counts: boolean; race: boolean }): void {
     replace(this.sound, icon(state.sound ? 'soundOn' : 'soundOff'));
     const label = state.sound ? t().display.soundOff : t().display.soundOn;
     this.sound.title = label;
     this.sound.setAttribute('aria-label', label);
     this.sound.setAttribute('aria-pressed', String(!state.sound));
     this.counts.hidden = state.counts;
+    this.random.hidden = state.race;
   }
 
   /** A mark on the sound button: the browser still waits for a click before it plays anything. */

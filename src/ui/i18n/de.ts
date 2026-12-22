@@ -31,6 +31,9 @@ export const de = {
     pass: 'Aussetzen',
     pause: 'Pause',
     resume: 'Weiter spielen',
+    /** the choice between doors and race, free draw and rounds */
+    gameMode: 'Spielart',
+    startRace: 'Rennen starten',
   },
 
   game: {
@@ -75,6 +78,55 @@ export const de = {
         ? `${names[0]} setzt aus`
         : `${names.slice(0, -1).join(', ')} und ${names[names.length - 1]} setzen aus`,
     pausedText: 'Gleich geht es weiter.',
+    /** somebody asked for another look in the middle of a show */
+    afterThisGift: 'Das geht nach diesem Geschenk',
+  },
+
+  /** the choice of how the evening is played */
+  mode: {
+    look: 'Darstellung',
+    doors: 'Türchen',
+    race: 'Rentier-Rennen',
+    doorsText: 'Jedes Geschenk ist ein Türchen. Wer dran war, sucht das nächste aus.',
+    raceText: 'Für jedes Geschenk läuft ein Rennen. Wessen Rentier gewinnt, packt aus.',
+    order: 'Reihenfolge',
+    free: 'Zufall',
+    rounds: 'Runden',
+    freeText:
+      'Frei gelost: Wer mehr Geschenke übrig hat, kommt eher dran, aber nie zweimal hintereinander.',
+    roundsText:
+      'Alle kommen einmal dran, bevor jemand wieder dran ist. Wer weniger ausgepackt hat, holt zuerst auf.',
+    betweenGifts: 'Beides lässt sich jederzeit ändern, die Darstellung zwischen zwei Geschenken.',
+    nowDoors: 'Weiter mit den Türchen',
+    nowRace: 'Weiter mit dem Rentier-Rennen',
+    nowRounds: 'Ab jetzt in Runden',
+    nowFree: 'Ab jetzt wieder frei gelost',
+  },
+
+  race: {
+    track: 'Rennstrecke',
+    finish: 'Ziel',
+    first: 'Wer startet das erste Rennen?',
+    starts: (name: string): StatusLine => ({
+      before: '',
+      strong: name,
+      after: ' startet das nächste Rennen',
+    }),
+    running: 'Das Rennen läuft …',
+    ready: 'Auf die Plätze …',
+    set: 'Fertig …',
+    go: 'Los!',
+    leads: (name: string): StatusLine => ({ before: '', strong: name, after: ' liegt vorn' }),
+    stumbles: (name: string): StatusLine => ({ before: '', strong: name, after: ' stolpert!' }),
+    solo: (name: string): StatusLine => ({ before: '', strong: name, after: ' läuft allein' }),
+    neckAndNeck: 'Kopf an Kopf!',
+    wins: (name: string): StatusLine => ({ before: '', strong: name, after: ' gewinnt!' }),
+    /** above the name in the large reveal, instead of the number of a door */
+    gift: (number: number): string => `Geschenk ${number}`,
+    revealLabel: (number: number, name: string): string =>
+      `Geschenk ${number}: ${name} darf ein Geschenk auspacken`,
+    undone: 'Das letzte Rennen zählt nicht',
+    noneYet: 'Es ist noch kein Geschenk ausgepackt',
   },
 
   display: {
@@ -205,7 +257,7 @@ export const de = {
     editPlayers: 'Mitspieler bearbeiten',
     hideGifts: 'Geschenkeliste am Fernseher ausblenden',
     showGifts: 'Geschenkeliste am Fernseher einblenden',
-    passHint: 'Nicht im Raum? Dann wird das Türchen neu ausgelost.',
+    passHint: 'Nicht im Raum? Dann wird neu ausgelost.',
     pausedText: 'Der Fernseher zeigt das Pausenbild.',
   },
 };
