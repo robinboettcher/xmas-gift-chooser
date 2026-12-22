@@ -120,8 +120,12 @@ export type ConfigResponse = {
 
 /* ---------- game state (lives on the TV page) ---------- */
 
-/** How the draw is shown on the TV: the doors of the calendar, or a race of reindeer. */
-const ModeSchema = v.picklist(['doors', 'race']);
+/**
+ * How the draw is shown on the TV: the doors of the calendar, a race of
+ * reindeer, or parcels under a Christmas tree.
+ */
+const ModeSchema = v.picklist(['doors', 'race', 'tree']);
+export const MODES = ModeSchema.options;
 export type Mode = v.InferOutput<typeof ModeSchema>;
 
 const DoorSchema = v.strictObject({

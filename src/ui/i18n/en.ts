@@ -58,15 +58,18 @@ export const en: Messages = {
         ? `${names[0]} sits this one out`
         : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} sit this one out`,
     pausedText: 'We will be right back.',
-    afterThisGift: 'That works after this gift',
+    afterThisGift: 'The look changes after this gift',
   },
 
   mode: {
     look: 'Look',
     doors: 'Doors',
     race: 'Reindeer race',
+    tree: 'Under the tree',
     doorsText: 'Every gift is a door. Whoever just had their turn picks the next one.',
     raceText: 'Every gift is a race. Whoever owns the winning reindeer unwraps it.',
+    treeText:
+      'Every gift is a parcel under the tree. Whoever just had their turn picks the next one.',
     order: 'Order',
     free: 'Random',
     rounds: 'Rounds',
@@ -77,6 +80,7 @@ export const en: Messages = {
     betweenGifts: 'Both can change at any time, the look between two gifts.',
     nowDoors: 'On with the doors',
     nowRace: 'On with the reindeer race',
+    nowTree: 'On with the parcels under the tree',
     nowRounds: 'Rounds from now on',
     nowFree: 'A free draw again from now on',
   },
@@ -99,6 +103,23 @@ export const en: Messages = {
     revealLabel: (number, name) => `Gift ${number}: ${name} gets to unwrap a gift`,
     undone: 'The last race does not count',
     noneYet: 'No gift is unwrapped yet',
+  },
+
+  tree: {
+    scene: 'Parcels under the tree',
+    label: (parcel) => `Parcel ${parcel}`,
+    opened: (parcel, name) => `Parcel ${parcel}, opened: ${name}`,
+    opening: (parcel) => `Parcel ${parcel} is opening …`,
+    first: 'Who picks the first parcel?',
+    chooses: (name) => ({ before: '', strong: name, after: ' picks the next parcel' }),
+    typed: (digits) => ({ before: 'Parcel ', strong: digits, after: ' – press Enter to open' }),
+    revealLabel: (parcel, name) => `Parcel ${parcel}: ${name} gets to unwrap a gift`,
+    unknown: (parcel) => `There is no parcel ${parcel}`,
+    alreadyOpen: (parcel) => `Parcel ${parcel} is already open`,
+    noneOpen: 'No parcel is open yet',
+    closedAgain: (parcel) => `Parcel ${parcel} is closed again`,
+    random: 'Random parcel',
+    open: (parcel) => `Open parcel ${parcel}`,
   },
 
   display: {
@@ -163,8 +184,10 @@ export const en: Messages = {
     start: 'Start calendar',
     startNew: 'Start new calendar',
     save: 'Save',
-    summary: (people, doors) =>
-      `${people === 1 ? '1 person' : `${people} people`}, ${doors === 1 ? '1 door' : `${doors} doors`}`,
+    summary: (people, gifts, mode) => {
+      const noun = { doors: 'door', race: 'gift', tree: 'parcel' }[mode];
+      return `${people === 1 ? '1 person' : `${people} people`}, ${gifts} ${noun}${gifts === 1 ? '' : 's'}`;
+    },
     nameMissing: 'Please enter a name',
     tooFewPeople: 'Please enter at least two people',
     fewerGifts: 'One gift fewer',
@@ -204,6 +227,7 @@ export const en: Messages = {
     photoTooLarge: 'A photo is too large.',
     photoNotSaved: 'A photo could not be saved.',
     saveFailed: 'Saving did not work. Please try again.',
+    modeTitle: 'How do you play?',
     structuralText:
       'Somebody who already unwrapped gifts was removed, or now has fewer gifts than they unwrapped. This starts a new calendar, and all opened doors are closed again.',
   },

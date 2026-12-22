@@ -29,7 +29,7 @@ export function newGame(
     sound: settings.sound ?? true,
     ...(settings.counts === false ? { counts: false } : {}),
     ...(settings.rounds === true ? { rounds: true } : {}),
-    ...(settings.mode === 'race' ? { mode: 'race' } : {}),
+    ...(settings.mode !== undefined && settings.mode !== 'doors' ? { mode: settings.mode } : {}),
   };
 }
 

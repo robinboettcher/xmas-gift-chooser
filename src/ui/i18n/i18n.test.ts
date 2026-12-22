@@ -1,7 +1,15 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { newGame, openDoor } from '../../core/game';
+import { newGame, openDoor, setMode } from '../../core/game';
 import type { Player } from '../../core/types';
-import { afterwardsText, openError, progressText, remainingText, statusLine } from '../text';
+import {
+  afterwardsText,
+  giftTitle,
+  openError,
+  pickWords,
+  progressText,
+  remainingText,
+  statusLine,
+} from '../text';
 import { MESSAGES, language, languageOf, onLanguage, otherLanguage, setLanguage, t } from './index';
 
 const players: Player[] = [
@@ -36,10 +44,14 @@ describe('dictionaries', () => {
   });
 
   it('use singular and plural', () => {
-    expect(MESSAGES.en.setup.summary(1, 1)).toBe('1 person, 1 door');
-    expect(MESSAGES.en.setup.summary(6, 24)).toBe('6 people, 24 doors');
-    expect(MESSAGES.de.setup.summary(1, 1)).toBe('1 Person, 1 Türchen');
-    expect(MESSAGES.de.setup.summary(6, 24)).toBe('6 Personen, 24 Türchen');
+    expect(MESSAGES.en.setup.summary(1, 1, 'doors')).toBe('1 person, 1 door');
+    expect(MESSAGES.en.setup.summary(6, 24, 'doors')).toBe('6 people, 24 doors');
+    expect(MESSAGES.en.setup.summary(6, 24, 'tree')).toBe('6 people, 24 parcels');
+    expect(MESSAGES.en.setup.summary(2, 1, 'race')).toBe('2 people, 1 gift');
+    expect(MESSAGES.de.setup.summary(1, 1, 'doors')).toBe('1 Person, 1 Türchen');
+    expect(MESSAGES.de.setup.summary(6, 24, 'doors')).toBe('6 Personen, 24 Türchen');
+    expect(MESSAGES.de.setup.summary(6, 24, 'tree')).toBe('6 Personen, 24 Päckchen');
+    expect(MESSAGES.de.setup.summary(6, 24, 'race')).toBe('6 Personen, 24 Geschenke');
     expect(MESSAGES.en.setup.photoHint(0, 3)).toBe('No photo yet');
     expect(MESSAGES.en.setup.photoHint(1, 1)).toBe('1 photo for 1 gift');
     expect(MESSAGES.en.setup.photoHint(2, 3)).toBe('2 photos for 3 gifts');
@@ -109,7 +121,18 @@ describe('lines about the game', () => {
     expect(remainingText(2)).toBe('noch 2');
     expect(remainingText(0)).toBe('fertig');
     expect(afterwardsText(opened, players, first)).toContain(winner.name);
-    expect(openError('already-open', 4)).toBe('Türchen 4 ist schon offen');
+    expect(openError(start, 'already-open', 4)).toBe('Türchen 4 ist schon offen');
+
+    // under the tree the same sentences speak of parcels
+    const tree = setMode(start, 'tree');
+    expect(statusLine(tree, players, null).before).toBe('Wer sucht das erste Päckchen aus?');
+    expect(statusLine(tree, players, 7).before).toBe('Päckchen 7 geht auf …');
+    expect(giftTitle(setMode(opened, 'tree'), first)).toBe(`Päckchen ${first}`);
+    expect(giftTitle(opened, first)).toBe(`Türchen ${first}`);
+    expect(giftTitle(setMode(opened, 'race'), first)).toBe('Geschenk 1');
+    expect(openError(tree, 'unknown-door', 99)).toBe('Päckchen 99 gibt es nicht');
+    expect(pickWords(tree).random).toBe('Zufälliges Päckchen');
+    expect(pickWords(start).random).toBe('Zufälliges Türchen');
   });
 
   it('are written in English', () => {
@@ -125,6 +148,6 @@ describe('lines about the game', () => {
     expect(remainingText(2)).toBe('2 left');
     expect(remainingText(0)).toBe('done');
     expect(afterwardsText(opened, players, first)).toContain(winner.name);
-    expect(openError('unknown-door', 99)).toBe('There is no door 99');
+    expect(openError(start, 'unknown-door', 99)).toBe('There is no door 99');
   });
 });

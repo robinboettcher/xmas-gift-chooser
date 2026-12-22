@@ -8,7 +8,6 @@ import {
   canOpen,
   canPass,
   closeReveal,
-  closedDoors,
   findDoor,
   hasStarted,
   isFinished,
@@ -37,11 +36,11 @@ import type { Config, GameState, Player } from '../../core/types';
 import { colorIndexOf, photoOf } from '../avatar';
 import { ApiError, getConfig } from '../../net/api';
 import { createLink, type Link } from '../../net/link';
+import { MODES } from '../../shared/schema';
 import type { Command, Mode, Phase, ServerMessage, Snapshot } from '../../shared/schema';
 import { confirmNewCalendar, openSheet } from '../dialog';
 import { h, prefersReducedMotion, replace } from '../dom';
 import { onLanguage, setLanguage, t, tx } from '../i18n';
-import { neighbourDoor } from '../layout';
 import { modeChoice } from '../mode-choice';
 import { pinScreen } from '../pin';
 import { createSetup, type SetupView } from '../setup/setup';
@@ -51,6 +50,7 @@ import {
   giftTitle,
   nameOf,
   openError,
+  pickWords,
   progressText,
   statusLine,
   writeStatus,
@@ -65,6 +65,7 @@ import { pickVariant } from './fx/variants';
 import type { GameMode, Show } from './mode';
 import { DoorsMode } from './modes/doors/doors';
 import { RaceMode } from './modes/race/race';
+import { TreeMode } from './modes/tree/tree';
 import { Pause } from './pause';
 import { remoteCard, setRemoteCount } from './remote-link';
 import { Reveal, type RevealContent } from './reveal';
@@ -132,6 +133,7 @@ export class DisplayApp {
   private readonly topbar = h('header', { class: 'topbar' }, this.status, this.tools.el);
   private readonly calendarArea = h('div', { class: 'calendar-area' });
   private readonly raceArea = h('div', { class: 'race-area', hidden: true });
+  private readonly treeArea = h('div', { class: 'tree-area', hidden: true });
   /** the two switches of the game mode, shown in a sheet */
   private readonly choice = modeChoice({
     onMode: (mode) => this.handle({ type: 'mode', mode }),
@@ -144,8 +146,15 @@ export class DisplayApp {
   private readonly pause = new Pause(() => this.handle({ type: 'pause', on: false }));
   private readonly sidebar: Sidebar;
   private readonly finale: Finale;
-  private readonly doors: DoorsMode;
-  private readonly race: RaceMode;
+  /** all three exist all evening, the one the party plays is on screen */
+  private readonly modes: Record<Mode, GameMode>;
+  private readonly areas: Record<Mode, HTMLElement>;
+  /**
+   * What somebody chose while it could not apply: before the first game, or
+   * in the middle of a show. A wished look follows by itself between two gifts.
+   */
+  private wishedMode: Mode | null = null;
+  private wishedRounds: boolean | null = null;
   private readonly gameEl: HTMLElement;
   private readonly soundHint = h(
     'p',
@@ -177,13 +186,24 @@ export class DisplayApp {
       },
       reducedMotion: prefersReducedMotion,
     };
-    this.doors = new DoorsMode(this.calendarArea, context);
-    this.race = new RaceMode(this.raceArea, context);
+    this.areas = { doors: this.calendarArea, race: this.raceArea, tree: this.treeArea };
+    this.modes = {
+      doors: new DoorsMode(this.calendarArea, context),
+      race: new RaceMode(this.raceArea, context),
+      tree: new TreeMode(this.treeArea, context),
+    };
     this.gameEl = h(
       'div',
       { class: 'game' },
       this.topbar,
-      h('main', { class: 'stage' }, this.calendarArea, this.raceArea, this.sidebar.el),
+      h(
+        'main',
+        { class: 'stage' },
+        this.calendarArea,
+        this.raceArea,
+        this.treeArea,
+        this.sidebar.el,
+      ),
       this.canvas,
       this.soundHint,
       this.reveal.el,
@@ -308,14 +328,24 @@ export class DisplayApp {
     return fresh;
   }
 
-  /** A new calendar that keeps what was chosen for the last one, e.g. sound and game mode. */
+  /**
+   * A new calendar that keeps what was chosen for the last one, e.g. sound
+   * and game mode. What was chosen since, in the setup, counts more.
+   */
   private freshGame(config: Config, previous: GameState | null): GameState {
-    return newGame(config.players, Math.random, previous ? settingsOf(previous) : {});
+    const settings = {
+      ...(previous ? settingsOf(previous) : {}),
+      ...(this.wishedMode === null ? {} : { mode: this.wishedMode }),
+      ...(this.wishedRounds === null ? {} : { rounds: this.wishedRounds }),
+    };
+    this.wishedMode = null;
+    this.wishedRounds = null;
+    return newGame(config.players, Math.random, settings);
   }
 
-  /** The mode the party plays right now. Both exist all evening, one of them is on screen. */
+  /** The mode the party plays right now. */
   private get mode(): GameMode {
-    return this.game && modeOf(this.game) === 'race' ? this.race : this.doors;
+    return this.modes[this.game ? modeOf(this.game) : 'doors'];
   }
 
   private get racing(): boolean {
@@ -336,7 +366,7 @@ export class DisplayApp {
     this.selected = null;
     this.typed = '';
     this.comment = null;
-    for (const mode of [this.doors, this.race]) {
+    for (const mode of Object.values(this.modes)) {
       mode.cancel();
       mode.stopWave();
       mode.setAway(null);
@@ -359,11 +389,18 @@ export class DisplayApp {
       config: this.config,
       gameRunning: this.game !== null && hasStarted(this.game),
       unwrapped: (id) => (this.game ? unwrappedBy(this.game, id) : 0),
+      choice: {
+        mode: this.wishedMode ?? (this.game ? modeOf(this.game) : 'doors'),
+        rounds: this.wishedRounds ?? (this.game ? playsRounds(this.game) : false),
+      },
       intro: remoteCard(this.publicHost, (m) =>
         firstRun ? m.display.setupOnPhone : m.common.remote,
       ),
-      onSaved: (config) => {
+      onSaved: (config, choice) => {
         this.closeSetup();
+        // kept until the game is on screen again, or until there is a game at all
+        this.switchRounds(choice.rounds);
+        this.switchMode(choice.mode);
         this.applyConfig(config);
       },
       onBack: () => {
@@ -397,6 +434,8 @@ export class DisplayApp {
     if (fresh) void this.mode.intro();
     this.renderSoundHint();
     this.broadcast();
+    // a look chosen in the setup during a show follows as soon as it can
+    this.grantWish();
   }
 
   /** Brings every part of the game view in line with the state. */
@@ -405,8 +444,7 @@ export class DisplayApp {
     if (!game) return;
     const revealDoor = game.reveal;
     this.renderCounts(game);
-    this.calendarArea.hidden = this.racing;
-    this.raceArea.hidden = !this.racing;
+    for (const mode of MODES) this.areas[mode].hidden = mode !== modeOf(game);
 
     if (full || this.phase === 'idle') {
       this.mode.setAway(revealDoor ?? null);
@@ -509,7 +547,7 @@ export class DisplayApp {
     if (this.message !== null) line = { before: this.message, strong: '', after: '' };
     else if (this.comment !== null && this.phase === 'opening') line = this.comment;
     else if (this.typed !== '') {
-      line = t().game.typed(this.typed);
+      line = pickWords(this.game).typed(this.typed);
     } else {
       line = statusLine(beforeReveal(this.game), this.players, this.opening);
     }
@@ -546,7 +584,7 @@ export class DisplayApp {
     this.tools.render({
       sound: this.game?.sound ?? true,
       counts: this.game ? showsCounts(this.game) : true,
-      race: this.racing,
+      mode: this.game ? modeOf(this.game) : 'doors',
     });
     this.renderChoice();
     // one button more or less changes the room for the status line
@@ -614,6 +652,7 @@ export class DisplayApp {
     }
     this.renderPause(true);
     this.broadcast();
+    if (!on) this.grantWish();
   }
 
   /**
@@ -644,40 +683,76 @@ export class DisplayApp {
   }
 
   private showModeSheet(): void {
-    if (this.choice.el.isConnected) return;
+    // a sheet that was just closed stays in the page for a moment longer
+    if (this.choice.el.closest('dialog[open]')) return;
     this.renderChoice();
     openSheet(t().common.gameMode, this.choice.el);
   }
 
   /**
    * Changes how the draw is shown, between two gifts only: a show or a
-   * reveal is finished first. Doors, people and gifts stay as they are, so
-   * the evening simply continues in the other look.
+   * reveal is finished first, then the look follows by itself. Doors, people
+   * and gifts stay as they are, so the evening simply continues in the other
+   * look. Before the first game the choice waits for it.
    */
   private switchMode(mode: Mode): void {
     const game = this.game;
-    if (!game || modeOf(game) === mode) return;
-    if (this.phase !== 'idle') {
-      this.say(t().game.afterThisGift);
+    if (!game) {
+      this.wishedMode = mode;
       return;
     }
+    if (modeOf(game) === mode) {
+      this.wishedMode = null;
+      return;
+    }
+    if (!this.betweenGifts) {
+      this.wishedMode = mode;
+      if (this.view === 'game' && !isPaused(game)) this.say(t().game.afterThisGift);
+      return;
+    }
+    this.wishedMode = null;
     this.resetShow();
     this.setGame(setMode(game, mode));
     this.restore(true);
     void this.mode.intro();
-    this.say(mode === 'race' ? t().mode.nowRace : t().mode.nowDoors);
+    // before the first gift there is nothing to go on with: the scene speaks for itself
+    if (hasStarted(game)) {
+      const { nowDoors, nowRace, nowTree } = t().mode;
+      this.say({ doors: nowDoors, race: nowRace, tree: nowTree }[mode]);
+    }
     this.broadcast();
   }
 
-  /** Rounds or a free draw. Changes nothing on screen: it applies to the next gift. */
+  /** The game is on screen and waits for the next gift: nothing runs, nothing is revealed. */
+  private get betweenGifts(): boolean {
+    return (
+      this.view === 'game' && this.phase === 'idle' && this.game !== null && !isPaused(this.game)
+    );
+  }
+
+  /** A look that was asked for in the middle of a show follows now, if the moment is right. */
+  private grantWish(): void {
+    if (this.wishedMode !== null && this.betweenGifts) this.switchMode(this.wishedMode);
+  }
+
+  /**
+   * Rounds or a free draw. Changes nothing on screen: it applies to the next
+   * gift. Before the first game the choice waits for it.
+   */
   private switchRounds(rounds: boolean): void {
     const game = this.game;
-    if (!game) return;
+    if (!game) {
+      this.wishedRounds = rounds;
+      return;
+    }
     const next = setRounds(game, rounds);
     if (next === game) return;
     this.setGame(next);
     this.renderChoice();
-    this.say(rounds ? t().mode.nowRounds : t().mode.nowFree);
+    // "from now on" only means something once the first gift is unwrapped
+    if (this.view === 'game' && hasStarted(game)) {
+      this.say(rounds ? t().mode.nowRounds : t().mode.nowFree);
+    }
     this.broadcast();
   }
 
@@ -742,6 +817,16 @@ export class DisplayApp {
       this.broadcast();
       return;
     }
+    // The game mode can be chosen at any time, also in the setup before the
+    // first game: what cannot apply yet is kept and follows later.
+    if (command.type === 'mode') {
+      this.switchMode(command.mode);
+      return;
+    }
+    if (command.type === 'rounds') {
+      this.switchRounds(command.on);
+      return;
+    }
     if (this.view !== 'game' || !this.game) return;
     if (command.type === 'pause') {
       this.setPause(command.on);
@@ -756,12 +841,6 @@ export class DisplayApp {
         break;
       case 'open':
         if (!this.racing) void this.open(command.door);
-        break;
-      case 'mode':
-        this.switchMode(command.mode);
-        break;
-      case 'rounds':
-        this.switchRounds(command.on);
         break;
       case 'next':
         void this.next();
@@ -802,7 +881,7 @@ export class DisplayApp {
     if (!before || this.phase !== 'idle') return;
     const error = canOpen(before, door);
     if (error === 'unknown-door' || error === 'already-open') {
-      this.say(openError(error, door));
+      this.say(openError(before, error, door));
       return;
     }
     if (error !== null) return;
@@ -856,7 +935,9 @@ export class DisplayApp {
       this.mode.stopWave();
       this.phase = 'idle';
       this.renderStatus();
+      this.renderChoice();
       this.broadcast();
+      this.grantWish();
       return;
     }
 
@@ -894,13 +975,14 @@ export class DisplayApp {
     this.renderStatus();
     this.renderChoice();
     this.broadcast();
+    this.grantWish();
   }
 
   /** Closes the door opened last. Works at any moment, also in the middle of a show. */
   private undoLast(): void {
     const game = this.game;
     if (!game || game.history.length === 0) {
-      if (game) this.say(this.racing ? t().race.noneYet : t().game.noDoorOpen);
+      if (game) this.say(this.racing ? t().race.noneYet : pickWords(game).noneOpen);
       return;
     }
     const door = game.history[game.history.length - 1];
@@ -908,7 +990,7 @@ export class DisplayApp {
     this.setGame(undo(game));
     this.restore(true);
     if (this.racing) this.say(t().race.undone);
-    else if (door !== undefined) this.say(t().game.closedAgain(door));
+    else if (door !== undefined) this.say(pickWords(game).closedAgain(door));
     this.broadcast();
   }
 
@@ -1036,13 +1118,7 @@ export class DisplayApp {
   private moveSelection(key: string): void {
     const game = this.game;
     if (!game || this.phase !== 'idle') return;
-    const door = neighbourDoor(
-      game.doors.map((entry) => entry.number),
-      new Set(closedDoors(game)),
-      this.mode.columns,
-      this.selected,
-      key,
-    );
+    const door = this.mode.neighbour(this.selected, key);
     if (door !== null) this.select(door);
   }
 }

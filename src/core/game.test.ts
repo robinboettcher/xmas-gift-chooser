@@ -581,6 +581,24 @@ describe('mode', () => {
     expect(setMode(race, 'doors')).toEqual(game);
   });
 
+  it('knows the parcels under the tree as a third mode', () => {
+    const game = newGame(roster(2, 2), seededRng(1));
+    const tree = setMode(game, 'tree');
+    expect(modeOf(tree)).toBe('tree');
+    expect(modeOf(setMode(tree, 'race'))).toBe('race');
+    expect(setMode(tree, 'doors')).toEqual(game);
+  });
+
+  it('starts a new game in the mode that was chosen', () => {
+    for (const mode of ['race', 'tree'] as const) {
+      const game = newGame(roster(2, 2), seededRng(1), { mode });
+      expect(modeOf(game)).toBe(mode);
+      expect(settingsOf(game).mode).toBe(mode);
+    }
+    // the doors are the default and leave no trace in the stored game
+    expect('mode' in newGame(roster(2, 2), seededRng(1), { mode: 'doors' })).toBe(false);
+  });
+
   it('can change in the middle of a game without touching doors or gifts', () => {
     const rng = seededRng(4);
     let game = newGame(roster(3, 3), rng);

@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { MIN_TOUCH_DOOR, bestGrid, doorTone, neighbourDoor, remoteGrid } from './layout';
+import {
+  MIN_TOUCH_DOOR,
+  bestGrid,
+  doorTone,
+  neighbourAt,
+  neighbourDoor,
+  pile,
+  remoteGrid,
+  type Point,
+} from './layout';
 
 describe('bestGrid', () => {
   it('fits every door into the area', () => {
@@ -120,5 +129,90 @@ describe('neighbourDoor', () => {
 
   it('ignores other keys', () => {
     expect(neighbourDoor(doors, all, 3, 5, 'Enter')).toBeNull();
+  });
+});
+
+describe('pile', () => {
+  it('holds every parcel and fits into the area', () => {
+    for (const count of [1, 2, 3, 7, 24, 37, 60, 120]) {
+      for (const [w, h] of [
+        [1040, 340],
+        [1800, 500],
+        [600, 300],
+      ] as const) {
+        const { rows, size } = pile(count, w, h);
+        expect(rows.reduce((sum, row) => sum + row, 0)).toBe(count);
+        expect(Math.max(...rows) * size).toBeLessThanOrEqual(w);
+        expect(rows.length * size).toBeLessThanOrEqual(h);
+        expect(size).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('gets narrower towards the back, one parcel per row', () => {
+    for (const count of [5, 12, 24, 60]) {
+      const { rows } = pile(count, 1040, 340);
+      for (let i = 1; i < rows.length; i++) {
+        const back = rows[i - 1] as number;
+        const front = rows[i] as number;
+        // the back row takes what is left over, every other row is one shorter
+        expect(back).toBeLessThan(front);
+        if (i > 1) expect(front - back).toBe(1);
+      }
+    }
+  });
+
+  it('uses the height: 24 parcels lie in three rows', () => {
+    expect(pile(24, 1040, 340).rows).toEqual([7, 8, 9]);
+  });
+
+  it('keeps a single row when the area is flat', () => {
+    expect(pile(6, 1200, 100).rows).toEqual([6]);
+  });
+
+  it('copes with nothing to show', () => {
+    expect(pile(0, 800, 300).rows).toEqual([1]);
+  });
+});
+
+describe('neighbourAt', () => {
+  // a pile of 2 + 3: the back row sits between the parcels of the front row
+  const points = new Map<number, Point>([
+    [1, { x: 150, y: 50 }],
+    [2, { x: 250, y: 50 }],
+    [3, { x: 100, y: 150 }],
+    [4, { x: 200, y: 150 }],
+    [5, { x: 300, y: 150 }],
+  ]);
+
+  it('takes the first parcel without a marker', () => {
+    expect(neighbourAt(points, null, 'ArrowRight')).toBe(1);
+    expect(neighbourAt(points, 99, 'ArrowLeft')).toBe(1);
+  });
+
+  it('walks along a row', () => {
+    expect(neighbourAt(points, 3, 'ArrowRight')).toBe(4);
+    expect(neighbourAt(points, 5, 'ArrowLeft')).toBe(4);
+  });
+
+  it('steps to the nearest parcel of the other row', () => {
+    expect(neighbourAt(points, 4, 'ArrowUp')).toBe(1);
+    expect(neighbourAt(points, 2, 'ArrowDown')).toBe(4);
+    expect(neighbourAt(points, 5, 'ArrowUp')).toBe(2);
+  });
+
+  it('stays at the edge', () => {
+    expect(neighbourAt(points, 5, 'ArrowRight')).toBeNull();
+    expect(neighbourAt(points, 1, 'ArrowUp')).toBeNull();
+    expect(neighbourAt(points, 3, 'ArrowDown')).toBeNull();
+  });
+
+  it('skips what is not offered, e.g. open parcels', () => {
+    const closed = new Map([...points].filter(([number]) => number !== 4));
+    expect(neighbourAt(closed, 3, 'ArrowRight')).toBe(5);
+  });
+
+  it('copes with nothing to mark', () => {
+    expect(neighbourAt(new Map(), null, 'ArrowRight')).toBeNull();
   });
 });

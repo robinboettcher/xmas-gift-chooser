@@ -171,6 +171,10 @@ export class RaceMode implements GameMode {
   /** The race knows no doors: nothing to mark. */
   setSelected(): void {}
 
+  neighbour(): null {
+    return null;
+  }
+
   setAway(): void {}
 
   /** Somebody else takes over the gift behind the reveal: their lane gets the photo. */

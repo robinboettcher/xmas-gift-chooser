@@ -258,6 +258,26 @@
   margin-right: auto;
 }
 
+/* how the evening is played: the look of the draw and its order */
+.setup__mode {
+  margin-top: 2em;
+  padding: 1.1em 1.25em 1.25em;
+  border-radius: 1.1em;
+  background: var(--night-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.setup__subtitle {
+  font-family: var(--font-display);
+  font-weight: var(--font-display-weight);
+  font-size: 1.35em;
+  line-height: 1.2;
+}
+
+.setup__mode .choices {
+  margin-top: 1em;
+}
+
 /* a translucent bar: the list keeps scrolling underneath */
 .setup__footer {
   z-index: 2;
@@ -303,7 +323,8 @@
 }
 
 .setup.is-busy .setup__people,
-.setup.is-busy .setup__below {
+.setup.is-busy .setup__below,
+.setup.is-busy .setup__mode {
   pointer-events: none;
   opacity: 0.6;
 }

@@ -29,7 +29,15 @@ import { doorTone, remoteGrid } from '../layout';
 import { modeChoice } from '../mode-choice';
 import { pinScreen } from '../pin';
 import { createSetup, type SetupView } from '../setup/setup';
-import { afterwardsText, giftTitle, nameOf, progressText, statusLine, writeStatus } from '../text';
+import {
+  afterwardsText,
+  giftTitle,
+  nameOf,
+  pickWords,
+  progressText,
+  statusLine,
+  writeStatus,
+} from '../text';
 import { keepAwake } from '../wake-lock';
 
 type Panel =
@@ -79,8 +87,9 @@ export class RemoteApp {
   private readonly menu = h('div', { class: 'r-menu', hidden: true, role: 'menu' });
   private readonly countsLabel = document.createTextNode('');
   private readonly pauseLabel = document.createTextNode('');
-  /** opens a door at random; a race starts with the large button instead */
+  /** opens a door or parcel at random; a race starts with the large button instead */
   private randomItem: HTMLButtonElement | null = null;
+  private readonly randomLabel = document.createTextNode('');
   /** the two switches of the game mode, shown in a sheet */
   private readonly choice = modeChoice({
     onMode: (mode) => this.send({ type: 'mode', mode }),
@@ -242,9 +251,17 @@ export class RemoteApp {
       config: this.config,
       gameRunning: this.gameRunning,
       unwrapped: (id) => (this.game ? unwrappedBy(this.game, id) : 0),
-      onSaved: (config) => {
+      choice: {
+        mode: this.game ? modeOf(this.game) : 'doors',
+        rounds: this.game ? playsRounds(this.game) : false,
+      },
+      onSaved: (config, choice) => {
         this.closeSetup();
         this.applyConfig(config);
+        // The game lives on the TV page: it takes the choice for a first game
+        // at once, and during a show it follows after the gift.
+        this.send({ type: 'rounds', on: choice.rounds });
+        this.send({ type: 'mode', mode: choice.mode });
       },
       onBack: () => {
         this.closeSetup();
@@ -322,10 +339,7 @@ export class RemoteApp {
       });
       return button;
     };
-    this.randomItem = item(
-      tx((m) => m.common.randomDoor),
-      () => this.send({ type: 'random' }),
-    );
+    this.randomItem = item(this.randomLabel, () => this.send({ type: 'random' }));
     this.menu.append(
       this.randomItem,
       item(
@@ -367,13 +381,15 @@ export class RemoteApp {
     this.countsLabel.data = shown ? t().remote.hideGifts : t().remote.showGifts;
     const paused = this.game ? isPaused(this.game) : false;
     this.pauseLabel.data = paused ? t().common.resume : t().common.pause;
+    this.randomLabel.data = pickWords(this.game).random;
     if (this.randomItem) this.randomItem.hidden = this.game ? modeOf(this.game) === 'race' : false;
     this.menu.hidden = !open;
     this.menuButton.setAttribute('aria-expanded', String(open));
   }
 
   private showModeSheet(): void {
-    if (this.choice.el.isConnected) return;
+    // a sheet that was just closed stays in the page for a moment longer
+    if (this.choice.el.closest('dialog[open]')) return;
     this.renderChoice();
     openSheet(t().common.gameMode, this.choice.el);
   }
@@ -461,7 +477,7 @@ export class RemoteApp {
       build = () =>
         racing
           ? messagePanel(t().race.running, remote.lookAtTv)
-          : messagePanel(words.opening(door), remote.lookAtTv, { pulse: door });
+          : messagePanel(pickWords(game).opening(door), remote.lookAtTv, { pulse: door });
     } else if (panel === 'paused') {
       const note = game && showsCounts(game) ? progressText(game) : null;
       key = [note];
@@ -525,20 +541,26 @@ export class RemoteApp {
       this.grid.replaceChildren(fragment);
     }
     this.layout();
+    // under the tree the same grid shows parcels: a ribbon and a round label
+    const parcels = modeOf(game) === 'tree';
+    this.grid.classList.toggle('r-calendar--parcels', parcels);
+    this.grid.setAttribute('aria-label', pickWords(game).scene);
     const locked = this.snapshot?.phase !== 'idle';
-    for (const door of game.doors) this.renderDoor(door, locked);
+    for (const door of game.doors) this.renderDoor(door, locked, parcels);
   }
 
-  private renderDoor(door: Door, locked: boolean): void {
+  private renderDoor(door: Door, locked: boolean, parcel: boolean): void {
     const el = this.doors.get(door.number);
     if (!el) return;
+    const words = pickWords(this.game);
     const open = door.openedBy !== undefined;
     const player = this.players.find((p) => p.id === door.openedBy);
     const photo = photoOf(door, player);
     // the language is part of it because of the label read out by screen readers
+    const kind = parcel ? 'parcel' : 'door';
     const signature = open
-      ? `${language()}:open:${door.openedBy}:${photo ?? ''}:${player?.name ?? ''}`
-      : `${language()}:closed`;
+      ? `${language()}:${kind}:open:${door.openedBy}:${photo ?? ''}:${player?.name ?? ''}`
+      : `${language()}:${kind}:closed`;
     if (el.dataset.signature !== signature) {
       el.dataset.signature = signature;
       if (open) {
@@ -548,10 +570,10 @@ export class RemoteApp {
           avatar(player?.name ?? '', color, photo, 'avatar--rdoor'),
           h('span', { class: 'rdoor__name' }, player?.name ?? ''),
         );
-        el.setAttribute('aria-label', t().game.doorOpened(door.number, player?.name ?? ''));
+        el.setAttribute('aria-label', words.opened(door.number, player?.name ?? ''));
       } else {
         replace(el, h('span', { class: 'rdoor__number' }, String(door.number)));
-        el.setAttribute('aria-label', t().game.doorLabel(door.number));
+        el.setAttribute('aria-label', words.label(door.number));
       }
       el.classList.toggle('is-open', open);
     }
@@ -618,7 +640,7 @@ export class RemoteApp {
       const idle = this.snapshot?.phase === 'idle';
       if (idle && this.selected !== null && findDoor(game, this.selected)?.openedBy === undefined) {
         const door = this.selected;
-        label = t().remote.openDoor(door);
+        label = pickWords(game).open(door);
         this.actionCommand = () => this.send({ type: 'open', door });
       } else if (idle && isFinished(game)) {
         label = t().common.newCalendar;
