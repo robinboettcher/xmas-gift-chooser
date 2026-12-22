@@ -1,6 +1,6 @@
 {
   "name": "xmas-gift-chooser",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Advent calendar gift draw for Christmas Eve: open a door on the TV to reveal who unwraps the next present. Controlled from any phone or tablet, runs locally and offline.",
   "private": true,
   "license": "MIT",
