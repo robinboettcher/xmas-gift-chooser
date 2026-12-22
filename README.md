@@ -3,7 +3,7 @@
 [![CI](https://github.com/robinboettcher/xmas-gift-chooser/actions/workflows/ci.yml/badge.svg)](https://github.com/robinboettcher/xmas-gift-chooser/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-An advent calendar for Christmas Eve that decides who unwraps the next present: every gift is a door on the TV, and opening a door reveals a name. It runs on a laptop next to the TV, is controlled from any phone or tablet in the room, and works without internet.
+An advent calendar for Christmas Eve that decides who unwraps the next present: every gift is a door on the TV, and opening a door reveals a name. Instead of opening doors, the party can let reindeer race for each gift. It runs on a laptop next to the TV, is controlled from any phone or tablet in the room, and works without internet.
 
 **Start it with one command**, with Docker:
 
@@ -70,7 +70,7 @@ ghcr.io/robinboettcher/xmas-gift-chooser:latest
 - **Public.** The image lives in the GitHub Container Registry. No account and no `docker login` are needed.
 - **For most machines.** The CI of this repository builds it from `main` for Intel/AMD machines (`amd64`) and for ARM machines such as Macs with Apple silicon or a Raspberry Pi (`arm64`), after all tests and scans have passed. Docker picks the right one by itself.
 - **Downloaded once.** The first start fetches about 60 MB. After that the app starts without internet.
-- **Versions.** `latest` follows `main`. Every release also gets a fixed tag, for example `1.2.0`. Write it instead of `latest` to stay on a version you have tried.
+- **Versions.** `latest` follows `main`. Every release also gets a fixed tag, for example `1.3.0`. Write it instead of `latest` to stay on a version you have tried.
 
 Start it with the one-line command at the [top of this page](#xmas-gift-chooser) (notes on it are under [Without Compose](#without-compose)) or with Docker Compose. After either, continue with the [first steps](#first-steps).
 
