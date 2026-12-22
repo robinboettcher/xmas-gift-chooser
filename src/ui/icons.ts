@@ -11,6 +11,8 @@ const PATHS = {
   ],
   undo: ['M9 14 4 9l5-5', 'M4 9h10.5a5.5 5.5 0 0 1 0 11H11'],
   pause: ['M9 5v14', 'M15 5v14'],
+  /** the choice of the game mode: a flag as at the finish of a race */
+  flag: ['M5 21V4', 'M5 4h13l-2.5 4.5L18 13H5'],
   /** the list at the side of the calendar, folded away … */
   listHide: [
     'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z',

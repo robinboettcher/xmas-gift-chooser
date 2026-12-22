@@ -2,6 +2,7 @@ import '../../styles/base.css';
 import '../../styles/components.css';
 import '../../styles/setup.css';
 import '../../styles/display.css';
+import '../../styles/race.css';
 import { DisplayApp } from './app';
 
 const root = document.getElementById('app');

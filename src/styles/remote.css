@@ -457,3 +457,10 @@ html.remote {
     box-shadow: inset 0 0 0 0.125rem var(--paper);
   }
 }
+
+/* ---------- reindeer race: nothing to choose, only the start ---------- */
+
+.r-deer {
+  width: min(52vw, 14rem);
+  aspect-ratio: 224 / 194;
+}

@@ -9,6 +9,8 @@ export interface Candidate {
   id: string;
   /** gifts this person still has to unwrap */
   remaining: number;
+  /** gifts this person has unwrapped so far; only the draw in rounds looks at it */
+  unwrapped?: number;
 }
 
 export function pickIndex(length: number, rng: Rng): number {
@@ -26,37 +28,63 @@ export function shuffle<T>(items: readonly T[], rng: Rng): T[] {
 }
 
 /**
- * Draws the person who unwraps the next gift.
+ * The people who can be drawn for the next gift.
  *
- * 1. Candidates are all people with at least one remaining gift.
+ * Free draw:
+ * 1. Everybody with at least one remaining gift.
  * 2. The person drawn last is left out, as long as there is someone else.
  * 3. A candidate with more remaining gifts than everybody else together is
- *    drawn right away. Otherwise that person would end up unwrapping several
+ *    the only one. Otherwise that person would end up unwrapping several
  *    gifts in a row at the end.
- * 4. Otherwise a random draw, weighted by remaining gifts.
+ *
+ * In rounds: of the people with a remaining gift, those who have unwrapped
+ * the fewest so far. Everybody has a turn before anybody has the next one,
+ * and whoever is behind catches up first, e.g. when rounds are switched on
+ * in the middle of the evening. Derived from the gifts unwrapped, so undoing
+ * a door needs no extra bookkeeping. The person drawn last is left out here
+ * too, as long as there is someone else in the round.
+ */
+export function candidates(
+  pool: readonly Candidate[],
+  lastId: string | undefined,
+  rounds = false,
+): Candidate[] {
+  const withGifts = pool.filter((p) => p.remaining > 0);
+  if (rounds) {
+    const fewest = Math.min(...withGifts.map((p) => p.unwrapped ?? 0));
+    const inRound = withGifts.filter((p) => (p.unwrapped ?? 0) === fewest);
+    const others = inRound.filter((p) => p.id !== lastId);
+    return others.length > 0 ? others : inRound;
+  }
+  const others = withGifts.filter((p) => p.id !== lastId);
+  const list = others.length > 0 ? others : withGifts;
+  const total = withGifts.reduce((sum, p) => sum + p.remaining, 0);
+  const dominant = list.find((p) => p.remaining > total - p.remaining);
+  return dominant ? [dominant] : list;
+}
+
+/**
+ * Draws the person who unwraps the next gift among the `candidates`. A free
+ * draw is weighted by remaining gifts; in a round everybody has the same chance.
  */
 export function drawPlayer(
   pool: readonly Candidate[],
   lastId: string | undefined,
   rng: Rng,
+  rounds = false,
 ): string {
-  const withGifts = pool.filter((p) => p.remaining > 0);
-  if (withGifts.length === 0) throw new Error('nobody has a gift left');
+  const list = candidates(pool, lastId, rounds);
+  const only = list[0];
+  if (only === undefined) throw new Error('nobody has a gift left');
+  if (list.length === 1) return only.id;
 
-  const others = withGifts.filter((p) => p.id !== lastId);
-  const candidates = others.length > 0 ? others : withGifts;
-
-  const total = withGifts.reduce((sum, p) => sum + p.remaining, 0);
-  const dominant = candidates.find((p) => p.remaining > total - p.remaining);
-  if (dominant) return dominant.id;
-
-  const weight = candidates.reduce((sum, p) => sum + p.remaining, 0);
-  let ticket = rng() * weight;
-  for (const candidate of candidates) {
-    ticket -= candidate.remaining;
+  const weightOf = (candidate: Candidate): number => (rounds ? 1 : candidate.remaining);
+  let ticket = rng() * list.reduce((sum, p) => sum + weightOf(p), 0);
+  for (const candidate of list) {
+    ticket -= weightOf(candidate);
     if (ticket < 0) return candidate.id;
   }
-  return (candidates[candidates.length - 1] as Candidate).id;
+  return (list[list.length - 1] as Candidate).id;
 }
 
 /**

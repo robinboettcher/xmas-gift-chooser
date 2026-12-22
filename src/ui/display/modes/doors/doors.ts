@@ -12,21 +12,9 @@ import { avatar, colorIndexOf, photoOf } from '../../../avatar';
 import { h } from '../../../dom';
 import { attrs, onLanguage, t } from '../../../i18n';
 import { bestGrid, doorTone } from '../../../layout';
-import type { Soundscape } from '../../fx/soundscape';
 import { BOUNCY, LIVELY, SMOOTH } from '../../fx/spring';
-import type { Variant } from '../../fx/variants';
-import type { ModeContext } from '../../mode';
-import type { Box, RevealContent } from '../../reveal';
-
-export interface DoorShow {
-  door: number;
-  /** the last door of the calendar gets a longer build-up */
-  last: boolean;
-  variant: Variant;
-  /** the sounds of this opening, they change from door to door */
-  sounds: Soundscape;
-  reveal: RevealContent;
-}
+import { finished, type GameMode, type ModeContext, type Show } from '../../mode';
+import type { Box } from '../../reveal';
 
 interface Camera {
   x: number;
@@ -39,21 +27,7 @@ const IDENTITY: Camera = { x: 0, y: 0, scale: 1 };
 /** how dark the other doors get while one opens */
 const DIMMED = 0.78;
 
-/**
- * Resolves when a timeline has run to its end, after `onComplete`. A timeline
- * that is killed resolves too: the caller checks whether its show still applies.
- */
-function finished(timeline: gsap.core.Timeline, onComplete: () => void): Promise<void> {
-  return new Promise<void>((resolve) => {
-    timeline.eventCallback('onComplete', () => {
-      onComplete();
-      resolve();
-    });
-    timeline.eventCallback('onInterrupt', () => resolve());
-  });
-}
-
-export class DoorsMode {
+export class DoorsMode implements GameMode {
   private readonly camera = h('div', { class: 'camera' });
   private readonly grid = attrs(h('div', { class: 'calendar', role: 'group' }), {
     'aria-label': (m) => m.common.calendar,
@@ -288,7 +262,7 @@ export class DoorsMode {
    * The winner is known before the animation starts. This only puts on the
    * show and resolves once the large reveal stands still.
    */
-  play(show: DoorShow): Promise<void> {
+  play(show: Show): Promise<void> {
     this.cancel();
     this.setSelected(null);
 
@@ -473,7 +447,7 @@ export class DoorsMode {
     return finished(timeline, () => (this.timeline = null));
   }
 
-  private playReduced(show: DoorShow): Promise<void> {
+  private playReduced(show: Show): Promise<void> {
     const { reveal, sound } = this.ctx;
     this.setAway(show.door);
     this.render();

@@ -120,6 +120,10 @@ export type ConfigResponse = {
 
 /* ---------- game state (lives on the TV page) ---------- */
 
+/** How the draw is shown on the TV: the doors of the calendar, or a race of reindeer. */
+const ModeSchema = v.picklist(['doors', 'race']);
+export type Mode = v.InferOutput<typeof ModeSchema>;
+
 const DoorSchema = v.strictObject({
   number: DoorNumber,
   openedBy: v.optional(PlayerId),
@@ -150,6 +154,10 @@ export const GameStateSchema = v.strictObject({
   passed: v.optional(v.pipe(v.array(PlayerId), v.maxLength(LIMITS.maxPlayers))),
   /** true while the party takes a break and the TV shows the pause picture */
   paused: v.optional(v.boolean()),
+  /** true: everybody has a turn before anybody has the next one; missing means a free draw */
+  rounds: v.optional(v.boolean()),
+  /** missing means the doors */
+  mode: v.optional(ModeSchema),
 });
 export type GameState = v.InferOutput<typeof GameStateSchema>;
 
@@ -163,6 +171,7 @@ export const CommandSchema = v.variant('type', [
   v.strictObject({ type: v.literal('open'), door: DoorNumber }),
   v.strictObject({ type: v.literal('next') }),
   v.strictObject({ type: v.literal('undo') }),
+  /** opens a closed door picked at random; this is also what starts a race */
   v.strictObject({ type: v.literal('random') }),
   v.strictObject({ type: v.literal('newGame') }),
   /** shows or hides how many gifts everybody has left */
@@ -171,6 +180,10 @@ export const CommandSchema = v.variant('type', [
   v.strictObject({ type: v.literal('pass') }),
   /** starts or ends a break */
   v.strictObject({ type: v.literal('pause'), on: v.boolean() }),
+  /** draws in rounds, or freely again */
+  v.strictObject({ type: v.literal('rounds'), on: v.boolean() }),
+  /** changes how the draw is shown; the TV follows between two gifts */
+  v.strictObject({ type: v.literal('mode'), mode: ModeSchema }),
 ]);
 export type Command = v.InferOutput<typeof CommandSchema>;
 

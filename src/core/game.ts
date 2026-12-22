@@ -2,17 +2,19 @@
  * Game rules as pure functions on an immutable GameState.
  * No DOM, no network, no storage.
  */
-import { drawPlayer, pickIndex, pickPhoto, shuffle } from './draw';
-import type { Door, GameState, Player, Rng } from './types';
+import { drawPlayer, pickIndex, pickPhoto, shuffle, type Candidate } from './draw';
+import type { Door, GameState, Mode, Player, Rng } from './types';
 
 type RosterEntry = Pick<Player, 'id' | 'gifts'>;
+
+/** What the party chose for the evening. A new calendar keeps it. */
+export type GameSettings = Partial<Pick<GameState, 'sound' | 'counts' | 'rounds' | 'mode'>>;
 
 /** Creates a calendar with one door per gift, numbers shuffled across the grid. */
 export function newGame(
   players: readonly RosterEntry[],
   rng: Rng,
-  sound = true,
-  counts = true,
+  settings: GameSettings = {},
 ): GameState {
   const total = players.reduce((sum, p) => sum + p.gifts, 0);
   const numbers = shuffle(
@@ -24,9 +26,15 @@ export function newGame(
     roster: players.map(({ id, gifts }) => ({ id, gifts })),
     doors: numbers.map((number) => ({ number })),
     history: [],
-    sound,
-    ...(counts ? {} : { counts: false }),
+    sound: settings.sound ?? true,
+    ...(settings.counts === false ? { counts: false } : {}),
+    ...(settings.rounds === true ? { rounds: true } : {}),
+    ...(settings.mode === 'race' ? { mode: 'race' } : {}),
   };
+}
+
+export function settingsOf(state: GameState): GameSettings {
+  return { sound: state.sound, counts: state.counts, rounds: state.rounds, mode: state.mode };
 }
 
 /* ---------- selectors ---------- */
@@ -57,6 +65,21 @@ export function unwrappedBy(state: GameState, playerId: string): number {
 export function remainingFor(state: GameState, playerId: string): number {
   const entry = state.roster.find((r) => r.id === playerId);
   return entry ? entry.gifts - unwrappedBy(state, playerId) : 0;
+}
+
+/** Everybody on the roster with what the draw needs to know about them. */
+function pool(state: GameState): Candidate[] {
+  return state.roster.map((r) => {
+    const unwrapped = unwrappedBy(state, r.id);
+    return { id: r.id, remaining: r.gifts - unwrapped, unwrapped };
+  });
+}
+
+/** The people who still have a gift to unwrap, in the order of the roster. */
+export function stillUnwrapping(state: GameState): string[] {
+  return pool(state)
+    .filter((entry) => entry.remaining > 0)
+    .map((entry) => entry.id);
 }
 
 /** The person drawn last. They choose the next door. */
@@ -157,8 +180,7 @@ export function openDoor(
   const error = canOpen(state, number);
   if (error) throw new Error(`cannot open door ${number}: ${error}`);
 
-  const pool = state.roster.map((r) => ({ id: r.id, remaining: remainingFor(state, r.id) }));
-  const winner = drawPlayer(pool, lastDrawn(state), rng);
+  const winner = drawPlayer(pool(state), lastDrawn(state), rng, playsRounds(state));
   return withDoorFor(state, number, winner, photosOf, rng);
 }
 
@@ -217,15 +239,11 @@ export function undo(state: GameState): GameState {
 /* ---------- passing: the person drawn is not in the room ---------- */
 
 /** People who could take over the door in the reveal: a gift left, and not passed for it yet. */
-function standIns(state: GameState): { id: string; remaining: number }[] {
+function standIns(state: GameState): Candidate[] {
   const door = state.reveal === undefined ? undefined : findDoor(state, state.reveal);
   if (!door || door.openedBy === undefined) return [];
   const out = new Set([door.openedBy, ...(state.passed ?? [])]);
-  const before = undo(state);
-  return before.roster
-    .filter((r) => !out.has(r.id))
-    .map((r) => ({ id: r.id, remaining: remainingFor(before, r.id) }))
-    .filter((candidate) => candidate.remaining > 0);
+  return pool(undo(state)).filter((entry) => !out.has(entry.id) && entry.remaining > 0);
 }
 
 /** True while a reveal stands and somebody else could unwrap this gift instead. */
@@ -244,8 +262,9 @@ export function passDoor(state: GameState, photosOf: PhotosOf, rng: Rng): GameSt
   const candidates = standIns(state);
   if (number === undefined || absent === undefined || candidates.length === 0) return state;
 
+  // in rounds, the next in line of the round steps in
   const before = undo(state);
-  const winner = drawPlayer(candidates, lastDrawn(before), rng);
+  const winner = drawPlayer(candidates, lastDrawn(before), rng, playsRounds(state));
   return {
     ...withDoorFor(before, number, winner, photosOf, rng),
     passed: [...(state.passed ?? []), absent],
@@ -264,6 +283,27 @@ export function showsCounts(state: GameState): boolean {
 export function setCounts(state: GameState, shown: boolean): GameState {
   if (showsCounts(state) === shown) return state;
   return shown ? without(state, 'counts') : { ...state, counts: false };
+}
+
+/** True if everybody has a turn before anybody has the next one. */
+export function playsRounds(state: GameState): boolean {
+  return state.rounds === true;
+}
+
+/** Switches between rounds and the free draw. It applies from the next gift on. */
+export function setRounds(state: GameState, rounds: boolean): GameState {
+  if (playsRounds(state) === rounds) return state;
+  return rounds ? { ...state, rounds: true } : without(state, 'rounds');
+}
+
+export function modeOf(state: GameState): Mode {
+  return state.mode ?? 'doors';
+}
+
+/** Changes how the draw is shown. Doors, people and gifts stay as they are. */
+export function setMode(state: GameState, mode: Mode): GameState {
+  if (modeOf(state) === mode) return state;
+  return mode === 'doors' ? without(state, 'mode') : { ...state, mode };
 }
 
 /** True while the party takes a break. */
