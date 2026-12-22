@@ -97,7 +97,7 @@ Three looks for the same draw. They can change in the middle of the evening, and
       Optional: a question about Germany before unwrapping.
     </td>
     <td width="28%" align="center">
-      <img src="docs/screenshot-setup.jpg" alt="The setup page with the choice of look, order and task"><br>
+      <img src="docs/screenshot-setup.jpg" alt="The setup page: every person with a photo and the number of gifts"><br>
       <b>The setup</b><br>
       People, gifts, photos and how to play. No files to edit.
     </td>
@@ -109,7 +109,7 @@ Three looks for the same draw. They can change in the middle of the evening, and
   </tr>
 </table>
 
-The app speaks English and German. The pictures show the built-in sample data.
+The app speaks English and German. The pictures show the built-in sample data with one photo for each person. The portraits are generated: the people in them do not exist.
 
 ## Features
 
