@@ -83,6 +83,7 @@ export class Reveal {
   private letters: HTMLElement[] = [];
   private breathing: gsap.core.Tween | null = null;
   private swapping: gsap.core.Timeline | null = null;
+  private ready = false;
 
   constructor(handlers: { onNext(): void; onPass(): void }) {
     this.next = h(
@@ -122,6 +123,11 @@ export class Reveal {
 
   get isOpen(): boolean {
     return !this.el.hidden;
+  }
+
+  /** True once the buttons are on screen, which is a moment before the entrance ends. */
+  get isReady(): boolean {
+    return this.isOpen && this.ready;
   }
 
   private get texts(): HTMLElement[] {
@@ -191,6 +197,7 @@ export class Reveal {
     this.reset();
     this.fill(content);
     this.el.hidden = false;
+    this.ready = true;
     this.fit();
     gsap.set(this.arcs, { rotation: 180 });
     this.hold();
@@ -201,6 +208,7 @@ export class Reveal {
     this.reset();
     this.fill(content);
     this.el.hidden = false;
+    this.ready = true;
     this.fit();
     gsap.set(this.arcs, { rotation: 180 });
     return gsap
@@ -323,6 +331,7 @@ export class Reveal {
         { y: 0, opacity: 1, duration: 0.6, ease: SMOOTH.ease, stagger: 0.12 },
         'name+=0.35',
       )
+      .add(() => (this.ready = true), 'name+=0.9')
       .to(this.actions, { opacity: 1, duration: 0.4, ease: 'power1.out' }, 'name+=0.9');
     return timeline;
   }
@@ -386,6 +395,7 @@ export class Reveal {
     gsap.killTweensOf(parts);
     gsap.set(parts, { clearProps: 'all' });
     this.el.hidden = true;
+    this.ready = false;
   }
 
   focusNext(): void {

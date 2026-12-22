@@ -415,7 +415,12 @@ export class DoorsMode implements GameMode {
       )
       .to(this.flash, { opacity: 0, duration: 0.7, ease: 'power2.inOut' }, 'open+=0.3')
       .to(this.rays, { opacity: 0.85, scale: 1, duration: 0.7, ease: 'power2.out' }, 'open+=0.05')
-      .to(this.rays, { rotation: 40, duration: 5, ease: 'none' }, 'open+=0.05')
+      // The rays turn on their own, not as a part of this timeline: with their
+      // five seconds the show would end long after the reveal stands, and
+      // "Weiter" would be on screen for seconds before it does anything.
+      .add(() => {
+        gsap.to(this.rays, { rotation: 40, duration: 5, ease: 'none' });
+      }, 'open+=0.05')
       .to(this.rays, { opacity: 0.35, duration: 1.2, ease: 'power1.inOut' }, 'open+=0.9');
 
     /* 3. the silhouette in the backlight turns sharp and colourful */

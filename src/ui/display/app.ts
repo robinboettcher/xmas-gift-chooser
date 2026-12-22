@@ -155,6 +155,11 @@ export class DisplayApp {
    */
   private wishedMode: Mode | null = null;
   private wishedRounds: boolean | null = null;
+  /**
+   * A tap on a button of the reveal in the last moment of the show: the
+   * buttons are on screen a little before it ends. It counts as soon as it can.
+   */
+  private early: Command | null = null;
   private readonly gameEl: HTMLElement;
   private readonly soundHint = h(
     'p',
@@ -366,6 +371,7 @@ export class DisplayApp {
     this.selected = null;
     this.typed = '';
     this.comment = null;
+    this.early = null;
     for (const mode of Object.values(this.modes)) {
       mode.cancel();
       mode.stopWave();
@@ -834,6 +840,14 @@ export class DisplayApp {
     }
     // during a break the calendar rests; only the list of gifts can still be switched
     if (isPaused(this.game) && command.type !== 'counts') return;
+    if (
+      this.phase === 'opening' &&
+      this.reveal.isReady &&
+      (command.type === 'next' || command.type === 'pass')
+    ) {
+      this.early = command;
+      return;
+    }
     switch (command.type) {
       case 'select':
         // a race has no doors to choose from
@@ -893,6 +907,7 @@ export class DisplayApp {
     if (!winner) return;
 
     const id = ++this.showId;
+    this.early = null;
     this.phase = 'opening';
     this.opening = door;
     this.selected = null;
@@ -923,6 +938,9 @@ export class DisplayApp {
     this.reveal.hold();
     this.reveal.focusNext();
     this.broadcast();
+    const early = this.early;
+    this.early = null;
+    if (early) this.handle(early);
   }
 
   private async next(): Promise<void> {
@@ -1030,7 +1048,9 @@ export class DisplayApp {
       return;
     }
 
-    if (this.phase === 'reveal' || this.phase === 'finale') {
+    // the buttons of the reveal are on screen a moment before the show ends
+    const revealed = this.phase === 'reveal' || (this.phase === 'opening' && this.reveal.isReady);
+    if (revealed || this.phase === 'finale') {
       if (confirmKey) {
         event.preventDefault();
         this.handle({ type: 'next' });
