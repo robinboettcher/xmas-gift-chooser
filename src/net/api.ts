@@ -1,5 +1,11 @@
 /** Calls of the server API. */
-import type { Config, ConfigInput, ConfigResponse, Language } from '../shared/schema';
+import type {
+  Config,
+  ConfigInput,
+  ConfigResponse,
+  CustomQuestion,
+  Language,
+} from '../shared/schema';
 
 export class ApiError extends Error {
   constructor(
@@ -71,6 +77,16 @@ export async function login(pin: string): Promise<void> {
 /** Sets the language for every device. The server tells them all, this one included. */
 export async function putLanguage(language: Language): Promise<void> {
   await call('/api/language', { method: 'PUT', ...json({ language }) });
+}
+
+/** Replaces the quiz questions of the party. The server tells every device. */
+export async function putQuestions(questions: readonly CustomQuestion[]): Promise<void> {
+  await call('/api/questions', { method: 'PUT', ...json({ version: 1, questions }) });
+}
+
+/** Back to the built-in questions. */
+export async function deleteQuestions(): Promise<void> {
+  await call('/api/questions', { method: 'DELETE' });
 }
 
 export function photoUrl(file: string): string {

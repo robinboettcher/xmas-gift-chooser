@@ -38,6 +38,11 @@ describe('with ACCESS_PIN set', () => {
     expect(
       (await server.request('PUT', '/api/language', { body: { language: 'en' } })).status,
     ).toBe(401);
+    const questions = [{ question: 'Question?', answers: ['right', 'wrong', 'other'] }];
+    expect(
+      (await server.request('PUT', '/api/questions', { body: { version: 1, questions } })).status,
+    ).toBe(401);
+    expect((await server.request('DELETE', '/api/questions')).status).toBe(401);
     expect(
       (await server.request('GET', '/photos/11111111-2222-4333-8444-555555555555.jpg')).status,
     ).toBe(401);

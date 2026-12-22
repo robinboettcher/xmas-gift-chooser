@@ -24,7 +24,7 @@ Access
 Input
 
 - Every request body and every WebSocket message is checked against a schema. Unknown fields and message types are rejected, and the server relays nothing that does not match.
-- Limits: 64 KB per JSON body, 32 KB per WebSocket message, 20 WebSocket connections, rate limits for writes, uploads and messages.
+- Limits: 64 KB per JSON body (512 KB for a list of quiz questions), 32 KB per WebSocket message, 20 WebSocket connections, rate limits for writes, uploads and messages.
 - IDs and file names are created by the server. Names sent by a client are never used as paths; path parameters must match a strict pattern.
 
 Photos
@@ -34,9 +34,14 @@ Photos
 - Every image is decoded and stored as a new JPEG of at most 1200 × 1200 pixels, with a limit on the number of input pixels. All metadata (EXIF, GPS position) is dropped. The uploaded file itself is never stored.
 - Photos are served as `image/jpeg` with `X-Content-Type-Options: nosniff`.
 
+Quiz questions
+
+- A file with your own questions is read in the browser and never sent as a file. The server receives the finished list and checks it like every other request body.
+- At most 500 questions, 120 characters per question and 40 per answer, without control characters.
+
 Browser
 
-- Names are written to the page as text only. The code base uses no `innerHTML` and no `eval`; a lint rule enforces this.
+- Names and quiz questions are written to the page as text only. The code base uses no `innerHTML` and no `eval`; a lint rule enforces this.
 - A strict Content Security Policy without inline scripts and inline styles: `default-src 'self'; img-src 'self' blob: data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`.
 - Further headers: `X-Content-Type-Options`, `Referrer-Policy: no-referrer`, `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy`, `X-Frame-Options: DENY` and a `Permissions-Policy` without camera, microphone and location.
 
@@ -54,7 +59,7 @@ Supply chain
 
 ## Privacy
 
-- Names and photos stay in the folder `data` on your machine. The app contacts no other server.
+- Names, photos and your own quiz questions stay in the folder `data` on your machine. The app contacts no other server.
 - The server logs neither names nor file contents nor the PIN.
 - The repository contains sample data only. Never commit real names, photos, addresses or PINs, not even in tests, screenshots or commit messages. The folders `data/` and `prototype/` and the file `.env` are ignored by Git.
 

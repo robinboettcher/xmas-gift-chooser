@@ -3,7 +3,8 @@ import { askedFor, findDoor, quizLeaders, starsOf } from '../../core/game';
 import { answerOrder, questionAt } from '../../core/quiz';
 import type { GameState, Player } from '../../core/types';
 import { language, t } from '../i18n';
-import { QUESTIONS, type Question } from './questions';
+import { catalogue } from './catalogue';
+import type { Question } from './questions';
 
 export interface QuizView {
   /** the small line above the question, with its topic */
@@ -20,17 +21,17 @@ export interface QuizView {
 }
 
 /**
- * The question that came with a door, in the current language. `catalogue`
+ * The question that came with a door, in the current language. `questions`
  * is only passed by tests.
  */
 export function quizView(
   game: GameState,
   door: number,
-  catalogue: readonly Question[] = QUESTIONS,
+  questions: readonly Question[] = catalogue(),
 ): QuizView | null {
   const asked = askedFor(game, door);
   const entry = asked
-    ? catalogue[questionAt(asked.seed, asked.index, catalogue.length)]
+    ? questions[questionAt(asked.seed, asked.index, questions.length)]
     : undefined;
   if (!asked || !entry) return null;
   const words = entry[language()];
@@ -39,7 +40,7 @@ export function quizView(
   const chosen = asked.answer === undefined ? null : order.indexOf(asked.answer);
   const messages = t().quiz;
   return {
-    eyebrow: messages.eyebrow(messages.topics[entry.topic]),
+    eyebrow: entry.topic === null ? messages.first : messages.eyebrow(messages.topics[entry.topic]),
     question: words.question,
     options: order.map((answer) => words.answers[answer]),
     chosen,

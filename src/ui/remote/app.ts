@@ -31,6 +31,7 @@ import { chooseLanguage } from '../language-switch';
 import { doorTone, remoteGrid } from '../layout';
 import { modeChoice } from '../mode-choice';
 import { quizCard } from '../quiz/card';
+import { setOwnQuestions } from '../quiz/catalogue';
 import { crownText, quizView } from '../quiz/view';
 import { pinScreen } from '../pin';
 import { createSetup, type SetupView } from '../setup/setup';
@@ -192,8 +193,9 @@ export class RemoteApp {
   private async loadConfig(): Promise<void> {
     window.clearTimeout(this.configTimer);
     try {
-      const { config, language: chosen } = await getConfig();
+      const { config, language: chosen, questions } = await getConfig();
       if (chosen !== null) setLanguage(chosen);
+      if (setOwnQuestions(questions)) this.questionsChanged();
       this.applyConfig(config);
     } catch (error) {
       if (error instanceof ApiError && error.pinRequired) {
@@ -204,6 +206,12 @@ export class RemoteApp {
       window.clearTimeout(this.configTimer);
       this.configTimer = window.setTimeout(() => void this.loadConfig(), RETRY_MS);
     }
+  }
+
+  /** The party's own quiz questions changed: a question on screen is written again. */
+  private questionsChanged(): void {
+    this.setup?.questionsChanged();
+    this.render();
   }
 
   private showPin(): void {
@@ -280,6 +288,7 @@ export class RemoteApp {
         this.applyConfig(null);
       },
       onPinRequired: () => this.showPin(),
+      onQuestionsChanged: () => this.questionsChanged(),
     });
     replace(this.root, this.setup.el);
   }

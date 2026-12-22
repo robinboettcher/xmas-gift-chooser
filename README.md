@@ -124,6 +124,7 @@ The app speaks English and German. The pictures show the built-in sample data wi
 
 - Whoever is drawn answers a general knowledge question about Germany before unwrapping: three answers, on the TV, the keyboard or any phone.
 - More than 200 questions in German and English: geography, history, culture, food, sport, language and Christmas customs. None comes twice in an evening.
+- Rather ask about your own family? [Upload your own questions](#your-own-questions) and they are asked instead.
 - A right answer earns a star, a wrong one costs nothing. The finale names who collected the most.
 - Off by default. Switch it on in the setup or at any time during the evening.
 
@@ -206,7 +207,7 @@ If the image cannot be downloaded, Compose builds it from the source code instea
 
 The `docker run` or `podman run` command at the [top of this page](#start-it-with-one-command) starts the app. There is nothing to download by hand, and neither `docker compose` nor `podman compose` has to be installed.
 
-- People, photos and the chosen language are kept in the volume `xmas-gift-chooser-data`. No folder has to be prepared, also not on Linux.
+- People, photos, your own quiz questions and the chosen language are kept in the volume `xmas-gift-chooser-data`. No folder has to be prepared, also not on Linux.
 - Settings from the [Configuration](#configuration) section are passed with `-e` in front of the image name, for example `-e PUBLIC_HOST=192.168.0.42`.
 - `docker stop xmas-gift-chooser` stops the app and `docker start xmas-gift-chooser` starts it again (the same with `podman`).
 
@@ -300,7 +301,7 @@ The game mode is three switches: how the draw looks, in which order people are d
 | **Order** (**Reihenfolge**) | **Random** (**Zufall**)                | A free draw. Who has more gifts left is drawn more often, but never twice in a row unless it cannot be avoided.                                  |
 |                             | **Rounds** (**Runden**)                | Everybody has a turn before somebody is up again. Within a round the order is drawn.                                                             |
 | **Task** (**Aufgabe**)      | **None** (**Keine**)                   | Whoever is drawn unwraps right away.                                                                                                             |
-|                             | **Quiz question** (**Quizfrage**)      | Whoever is drawn gets a question about Germany first, see [The quiz question](#the-quiz-question).                                               |
+|                             | **Quiz question** (**Quizfrage**)      | Whoever is drawn gets a question first: about Germany, or one of [your own](#your-own-questions).                                                |
 
 **Where to choose.** Before the game starts, on the setup page under **How do you play?** (**Wie wird gespielt?**), right below the people. During the evening in the same place, or under **Game mode** (**Spielart**): the flag at the top of the TV, the key `M` or the menu of the remote.
 
@@ -326,7 +327,28 @@ With **Quiz question** (**Quizfrage**) switched on, the name comes with a genera
 - **Skip and undo.** Whoever steps in for somebody who is not in the room gets a new question. Undo takes the answer and its star back.
 - **The questions.** More than 200, in German and English, about geography, history, culture, food, sport, language and Christmas customs. No question comes twice in an evening, also across several calendars.
 
-The questions are one readable file, [`src/ui/quiz/questions.ts`](src/ui/quiz/questions.ts): the first answer of each entry is the right one. Whoever builds the image themselves can add their own there.
+#### Your own questions
+
+Who has a birthday in December, what was the name of the first dog? Instead of the built-in questions the app asks yours. Nothing has to be built or restarted for it.
+
+1. Open the setup (the people symbol on the TV, **Players** (**Mitspieler**) on the remote) and scroll to **Quiz questions** (**Quizfragen**).
+2. **Download a template** (**Vorlage herunterladen**) and open it in a spreadsheet or a text editor.
+3. Write one question per line: the question, the right answer, then two wrong answers.
+4. Save it and choose it with **Upload your own questions** (**Eigene Fragen hochladen**). From the next gift on, your questions are asked.
+
+```text
+Who in the family has a birthday in December?;Grandma;Grandpa;Nobody
+In which year did we move into this house?;2011;2009;2014
+```
+
+- **The file.** A spreadsheet saved as CSV or a plain text file. Semicolons, commas or tabs between the fields all work. A line with headings, empty lines and lines that start with `#` are left out.
+- **The right answer** always comes second in the file. On the TV the three answers are mixed.
+- **Limits.** Up to 500 questions, 120 characters for a question and 40 for an answer, and three answers that differ. A file with a mistake is not used at all: the page names the lines to fix.
+- **Few questions.** With fewer questions than gifts, they come round again once all of them were asked.
+- **One language.** Your questions are shown as you wrote them, whatever the language of the interface.
+- **Back to the built-in ones.** **Remove your own questions** (**Eigene Fragen entfernen**) in the same place. **Reset everything** (**Alles zurücksetzen**) deletes them too.
+
+The built-in questions are one readable file, [`src/ui/quiz/questions.ts`](src/ui/quiz/questions.ts): the first answer of each entry is the right one.
 
 ### Without a phone
 

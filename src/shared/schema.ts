@@ -14,6 +14,12 @@ export const LIMITS = {
   /** maxPlayers * maxGifts */
   maxDoors: 120,
   jsonBodyBytes: 64 * 1024,
+  /** the party's own quiz questions */
+  maxQuestions: 500,
+  maxQuestionLength: 120,
+  maxAnswerLength: 40,
+  /** the longest list of questions, with room for letters that take several bytes */
+  questionsBodyBytes: 512 * 1024,
   /** the largest calendar with photos, questions and answers needs about 17 KB */
   wsMessageBytes: 32 * 1024,
   uploadBytes: 5 * 1024 * 1024,
@@ -110,6 +116,46 @@ export type Language = v.InferOutput<typeof LanguageSchema>;
 /** Body of PUT /api/language and content of data/settings.json. */
 export const SettingsSchema = v.strictObject({ language: LanguageSchema });
 
+/* ---------- the party's own quiz questions ---------- */
+
+function quizText(maxLength: number) {
+  return v.pipe(
+    v.string(),
+    v.trim(),
+    v.minLength(1),
+    v.maxLength(maxLength),
+    // no control characters (line breaks, tabs, escape sequences)
+    v.regex(/^[^\p{Cc}]*$/u),
+  );
+}
+const AnswerText = quizText(LIMITS.maxAnswerLength);
+
+/** True if no two of the answers read the same, whatever their capitals. */
+export function distinctAnswers(answers: readonly string[]): boolean {
+  return unique(answers.map((answer) => answer.toLocaleLowerCase()));
+}
+
+/** A question the party wrote itself. As in the built-in catalogue, the first answer is right. */
+export const CustomQuestionSchema = v.pipe(
+  v.strictObject({
+    question: quizText(LIMITS.maxQuestionLength),
+    answers: v.strictTuple([AnswerText, AnswerText, AnswerText]),
+  }),
+  v.check((q) => distinctAnswers(q.answers), 'answers that read the same'),
+);
+export type CustomQuestion = v.InferOutput<typeof CustomQuestionSchema>;
+
+/** Body of PUT /api/questions and content of data/questions.json. */
+export const QuestionsSchema = v.strictObject({
+  version: v.literal(1),
+  questions: v.pipe(
+    v.array(CustomQuestionSchema),
+    v.minLength(1),
+    v.maxLength(LIMITS.maxQuestions),
+  ),
+});
+export type Questions = v.InferOutput<typeof QuestionsSchema>;
+
 /** Response of GET and PUT /api/config. */
 export type ConfigResponse = {
   config: Config | null;
@@ -117,6 +163,8 @@ export type ConfigResponse = {
   publicHost: string | null;
   /** language chosen for the party, null until somebody chose one */
   language: Language | null;
+  /** the party's own quiz questions; empty while the built-in ones are asked */
+  questions: CustomQuestion[];
 };
 
 /* ---------- game state (lives on the TV page) ---------- */

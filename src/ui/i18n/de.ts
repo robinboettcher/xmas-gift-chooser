@@ -143,9 +143,14 @@ export const de = {
     noneText: 'Wer gelost wird, packt gleich aus.',
     questionText:
       'Wer gelost wird, bekommt erst eine Frage über Deutschland. Eine richtige Antwort bringt einen Stern, eine falsche kostet nichts.',
+    /** the same with questions the party uploaded itself */
+    questionTextOwn:
+      'Wer gelost wird, bekommt erst eine eurer eigenen Fragen. Eine richtige Antwort bringt einen Stern, eine falsche kostet nichts.',
     nowOn: 'Ab dem nächsten Geschenk mit Quizfrage',
     nowOff: 'Ab dem nächsten Geschenk ohne Quizfrage',
     eyebrow: (topic: string): string => `Erst die Frage · ${topic}`,
+    /** above a question of the party's own, which has no topic */
+    first: 'Erst die Frage',
     topics: {
       geography: 'Geografie',
       sights: 'Sehenswürdigkeiten',
@@ -259,6 +264,49 @@ export const de = {
     wrong: 'Die PIN stimmt nicht.',
   },
 
+  /** the setup: questions of the party's own instead of the built-in ones */
+  questions: {
+    title: 'Quizfragen',
+    builtIn: (count: number): string =>
+      `Gestellt werden die ${count} eingebauten Fragen über Deutschland.`,
+    own: (count: number): string =>
+      count === 1
+        ? 'Gestellt wird eure eigene Frage statt der eingebauten.'
+        : `Gestellt werden eure ${count} eigenen Fragen statt der eingebauten.`,
+    hint: 'Eigene Fragen kommen aus einer Datei mit einer Frage pro Zeile: Frage; richtige Antwort; falsche Antwort; falsche Antwort. Eine Tabelle, als CSV gespeichert, passt genauso. Die Vorlage zeigt, wie es aussieht.',
+    upload: 'Eigene Fragen hochladen',
+    replace: 'Andere Datei hochladen',
+    template: 'Vorlage herunterladen',
+    /** the template that is offered in this language */
+    templateFile: 'quiz-fragen-vorlage.csv',
+    remove: 'Eigene Fragen entfernen',
+    removeTitle: 'Eigene Fragen entfernen?',
+    removeText: 'Danach werden wieder die eingebauten Fragen über Deutschland gestellt.',
+    uploading: 'Lade Fragen hoch …',
+    saved: (count: number): string =>
+      count === 1
+        ? 'Eine eigene Frage ist gespeichert.'
+        : `${count} eigene Fragen sind gespeichert.`,
+    removed: 'Die eigenen Fragen sind entfernt.',
+    notUsed: 'Die Datei wurde nicht übernommen:',
+    failed: 'Das Hochladen hat nicht geklappt. Bitte noch einmal versuchen.',
+    columns: (line: number, found: number): string =>
+      `Zeile ${line}: Erwartet werden vier Felder (Frage, richtige Antwort, zwei falsche Antworten), gefunden ${found === 1 ? 'wurde eins' : `wurden ${found}`}.`,
+    questionLength: (line: number, max: number): string =>
+      `Zeile ${line}: Die Frage ist länger als ${max} Zeichen.`,
+    answerLength: (line: number, max: number): string =>
+      `Zeile ${line}: Eine Antwort ist länger als ${max} Zeichen.`,
+    sameAnswers: (line: number): string => `Zeile ${line}: Zwei Antworten sind gleich.`,
+    tooMany: (max: number): string => `Die Datei enthält mehr als ${max} Fragen.`,
+    empty: 'Die Datei enthält keine Fragen.',
+    tooLarge: 'Die Datei ist zu groß.',
+    unreadable: 'Die Datei konnte nicht gelesen werden.',
+    notText:
+      'Das ist keine Textdatei. Eine Tabelle bitte als CSV speichern und diese Datei hochladen.',
+    more: (count: number): string =>
+      count === 1 ? '… und eine weitere Zeile.' : `… und ${count} weitere Zeilen.`,
+  },
+
   setup: {
     language: 'Sprache',
     title: 'Wer feiert mit?',
@@ -305,7 +353,8 @@ export const de = {
     samplesText: 'Die bisherigen Einträge werden ersetzt.',
     replace: 'Ersetzen',
     resetTitle: 'Alles zurücksetzen?',
-    resetText: 'Alle Personen, alle Fotos und der laufende Kalender werden gelöscht.',
+    resetText:
+      'Alle Personen, alle Fotos, eigene Quizfragen und der laufende Kalender werden gelöscht.',
     deleteAll: 'Alles löschen',
     deleting: 'Lösche …',
     saving: 'Speichere …',
