@@ -118,6 +118,10 @@ describe('relay', () => {
       { type: 'pass' },
       { type: 'pause', on: true },
       { type: 'pause', on: false },
+      { type: 'quiz', on: true },
+      { type: 'strict', on: true },
+      { type: 'strict', on: false },
+      { type: 'answer', option: 2 },
       { type: 'newGame' },
     ];
     for (const command of commands) remote.send(JSON.stringify(command));
@@ -195,6 +199,8 @@ describe('relay', () => {
       { type: 'pass', door: 3 },
       { type: 'pause' },
       { type: 'pause', on: 1 },
+      { type: 'strict' },
+      { type: 'strict', on: 'yes' },
       { type: 'state', snapshot },
       { type: 'configChanged' },
       { type: 'presence', displays: 5, remotes: 5 },

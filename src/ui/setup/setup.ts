@@ -33,6 +33,8 @@ export interface GameChoice {
   mode: Mode;
   rounds: boolean;
   quiz: boolean;
+  /** only a right answer unwraps the gift */
+  strict: boolean;
 }
 
 export interface SetupOptions {
@@ -177,6 +179,7 @@ export function createSetup(options: SetupOptions): SetupView {
     onMode: (mode) => choose({ ...choice, mode }),
     onRounds: (rounds) => choose({ ...choice, rounds }),
     onQuiz: (quiz) => choose({ ...choice, quiz }),
+    onStrict: (strict) => choose({ ...choice, strict }),
   });
   chooser.render({ ...choice, canSwitchMode: true });
   const modeSection = h(

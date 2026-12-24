@@ -190,6 +190,8 @@ const DoorSchema = v.strictObject({
   q: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(100_000))),
   /** what was answered to it; missing while nobody answered */
   a: v.optional(AnswerSchema),
+  /** true: the gift is only unwrapped after a right answer, otherwise the door closes again */
+  strict: v.optional(v.literal(true)),
 });
 export type Door = v.InferOutput<typeof DoorSchema>;
 
@@ -218,6 +220,12 @@ export const GameStateSchema = v.strictObject({
    * are not in the room. They keep their gift; the door was drawn again.
    */
   passed: v.optional(v.pipe(v.array(PlayerId), v.maxLength(LIMITS.maxPlayers))),
+  /**
+   * The person whose door closed again after a question they did not answer
+   * right. Like the person drawn last they are left out of the next draw,
+   * and they choose the next door. Gone as soon as a door opens.
+   */
+  missed: v.optional(PlayerId),
   /** true while the party takes a break and the TV shows the pause picture */
   paused: v.optional(v.boolean()),
   /** true: everybody has a turn before anybody has the next one; missing means a free draw */
@@ -232,6 +240,8 @@ export const GameStateSchema = v.strictObject({
       seed: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(0xffff_ffff)),
       /** questions shown so far; kept when a gift is taken back, so none returns early */
       asked: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(100_000)),
+      /** true: only a right answer unwraps the gift; missing means a wrong one costs nothing */
+      strict: v.optional(v.literal(true)),
     }),
   ),
 });
@@ -262,6 +272,8 @@ export const CommandSchema = v.variant('type', [
   v.strictObject({ type: v.literal('mode'), mode: ModeSchema }),
   /** a quiz question before unwrapping, or none; it applies from the next gift on */
   v.strictObject({ type: v.literal('quiz'), on: v.boolean() }),
+  /** a wrong answer costs the turn, or nothing; it applies from the next gift on */
+  v.strictObject({ type: v.literal('strict'), on: v.boolean() }),
   /** answers the question in the reveal: the position of the answer on screen */
   v.strictObject({ type: v.literal('answer'), option: v.picklist([0, 1, 2]) }),
 ]);

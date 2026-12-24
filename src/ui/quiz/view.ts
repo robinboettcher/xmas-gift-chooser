@@ -1,5 +1,5 @@
 /** What the question of a gift looks like on screen, as plain values for the TV and the remote. */
-import { askedFor, findDoor, quizLeaders, starsOf } from '../../core/game';
+import { askedFor, findDoor, needsRightAnswer, quizLeaders, starsOf } from '../../core/game';
 import { answerOrder, questionAt } from '../../core/quiz';
 import type { GameState, Player } from '../../core/types';
 import { language, t } from '../i18n';
@@ -18,6 +18,8 @@ export interface QuizView {
   right: number;
   /** the sentence below the answers; empty while nobody answered */
   result: string;
+  /** true: the gift is only unwrapped after a right answer */
+  strict: boolean;
 }
 
 /**
@@ -51,7 +53,23 @@ export function quizView(
         : chosen === right
           ? messages.right(starsOf(game, findDoor(game, door)?.openedBy ?? ''))
           : messages.wrong(words.answers[0]),
+    strict: needsRightAnswer(game, door),
   };
+}
+
+/**
+ * The line below the name in a reveal: the person unwraps a gift, or only
+ * if the answer is right, or not this time.
+ */
+export function unwrapLine(view: QuizView | null): string {
+  if (view === null || !view.strict) return t().game.unwraps;
+  if (view.chosen === null) return t().quiz.ifRight;
+  return view.chosen === view.right ? t().game.unwraps : t().quiz.notNow;
+}
+
+/** True while it is open whether the gift of the view is unwrapped, or once it is clear that it is not. */
+export function giftInDoubt(view: QuizView | null): boolean {
+  return view !== null && view.strict && view.chosen !== view.right;
 }
 
 /** True once the question of the view was answered right. */

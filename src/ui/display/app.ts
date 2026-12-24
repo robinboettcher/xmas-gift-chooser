@@ -15,6 +15,7 @@ import {
   hasStarted,
   isFinished,
   isPaused,
+  isStrict,
   matchesRoster,
   modeOf,
   newGame,
@@ -28,8 +29,10 @@ import {
   setQuiz,
   setRounds,
   setSound,
+  setStrict,
   settingsOf,
   showsCounts,
+  staysWrapped,
   stillUnwrapping,
   undo,
   unwrappedBy,
@@ -48,7 +51,7 @@ import { onLanguage, setLanguage, t, tx } from '../i18n';
 import { modeChoice } from '../mode-choice';
 import { pinScreen } from '../pin';
 import { setOwnQuestions } from '../quiz/catalogue';
-import { answeredRight, crownText, quizView } from '../quiz/view';
+import { answeredRight, crownText, giftInDoubt, quizView, unwrapLine } from '../quiz/view';
 import { createSetup, type SetupView } from '../setup/setup';
 import {
   afterwardsText,
@@ -144,6 +147,7 @@ export class DisplayApp {
     onMode: (mode) => this.handle({ type: 'mode', mode }),
     onRounds: (on) => this.handle({ type: 'rounds', on }),
     onQuiz: (on) => this.handle({ type: 'quiz', on }),
+    onStrict: (on) => this.handle({ type: 'strict', on }),
   });
   private readonly reveal = new Reveal({
     onNext: () => this.handle({ type: 'next' }),
@@ -163,6 +167,7 @@ export class DisplayApp {
   private wishedMode: Mode | null = null;
   private wishedRounds: boolean | null = null;
   private wishedQuiz: boolean | null = null;
+  private wishedStrict: boolean | null = null;
   /**
    * A tap on a button of the reveal in the last moment of the show: the
    * buttons are on screen a little before it ends. It counts as soon as it can.
@@ -363,12 +368,14 @@ export class DisplayApp {
       ...(this.wishedMode === null ? {} : { mode: this.wishedMode }),
       ...(this.wishedRounds === null ? {} : { rounds: this.wishedRounds }),
     };
-    const game = newGame(config.players, Math.random, settings);
-    const quiz = this.wishedQuiz;
+    let game = newGame(config.players, Math.random, settings);
+    if (this.wishedQuiz !== null) game = setQuiz(game, this.wishedQuiz, Math.random);
+    if (this.wishedStrict !== null) game = setStrict(game, this.wishedStrict, Math.random);
     this.wishedMode = null;
     this.wishedRounds = null;
     this.wishedQuiz = null;
-    return quiz === null ? game : setQuiz(game, quiz, Math.random);
+    this.wishedStrict = null;
+    return game;
   }
 
   /** The mode the party plays right now. */
@@ -422,6 +429,7 @@ export class DisplayApp {
         mode: this.wishedMode ?? (this.game ? modeOf(this.game) : DEFAULT_MODE),
         rounds: this.wishedRounds ?? (this.game ? playsRounds(this.game) : false),
         quiz: this.wishedQuiz ?? (this.game ? asksQuestions(this.game) : false),
+        strict: this.wishedStrict ?? (this.game ? isStrict(this.game) : false),
       },
       intro: remoteCard(this.publicHost, (m) =>
         firstRun ? m.display.setupOnPhone : m.common.remote,
@@ -431,6 +439,7 @@ export class DisplayApp {
         // kept until the game is on screen again, or until there is a game at all
         this.switchRounds(choice.rounds);
         this.switchQuiz(choice.quiz);
+        this.switchStrict(choice.strict);
         this.switchMode(choice.mode);
         this.applyConfig(config);
       },
@@ -538,9 +547,12 @@ export class DisplayApp {
       title: giftTitle(game, door),
       label: giftLabel(game, door, player?.name ?? ''),
       name: player?.name ?? '',
+      line: unwrapLine(quiz),
       photo: photoOf(entry, player),
       colorIndex: colorIndexOf(this.players, entry?.openedBy),
-      afterwards: showsCounts(game) ? afterwardsText(game, this.players, door) : '',
+      // nothing is counted down while it is open whether the gift is unwrapped
+      afterwards:
+        showsCounts(game) && !giftInDoubt(quiz) ? afterwardsText(game, this.players, door) : '',
       note:
         passed.length === 0 ? '' : t().game.sitsOut(passed.map((id) => nameOf(this.players, id))),
       // whoever answered is in the room
@@ -702,6 +714,7 @@ export class DisplayApp {
       mode: this.game ? modeOf(this.game) : DEFAULT_MODE,
       rounds: this.game ? playsRounds(this.game) : false,
       quiz: this.game ? asksQuestions(this.game) : false,
+      strict: this.game ? isStrict(this.game) : false,
       canSwitchMode: this.phase === 'idle',
     });
   }
@@ -802,9 +815,30 @@ export class DisplayApp {
   }
 
   /**
+   * What a wrong answer costs: nothing, or the turn. Like the quiz itself it
+   * applies to the next gift; a reveal that stands keeps its rule.
+   */
+  private switchStrict(on: boolean): void {
+    const game = this.game;
+    if (!game) {
+      this.wishedStrict = on;
+      return;
+    }
+    const next = setStrict(game, on, Math.random);
+    if (next === game) return;
+    this.setGame(next);
+    this.renderChoice();
+    // without the quiz the rule waits unseen until the questions are switched on
+    if (this.view === 'game' && hasStarted(game) && asksQuestions(next)) {
+      this.say(on ? t().quiz.nowStrict : t().quiz.nowLenient);
+    }
+    this.broadcast();
+  }
+
+  /**
    * Answers the question in the reveal. A right answer is celebrated, a
-   * wrong one only shows what would have been right: the gift is unwrapped
-   * either way.
+   * wrong one shows what would have been right. Whether the gift is still
+   * unwrapped then is decided when the reveal closes, see next().
    */
   private answer(option: number): void {
     const game = this.game;
@@ -903,6 +937,10 @@ export class DisplayApp {
     }
     if (command.type === 'quiz') {
       this.switchQuiz(command.on);
+      return;
+    }
+    if (command.type === 'strict') {
+      this.switchStrict(command.on);
       return;
     }
     if (this.view !== 'game' || !this.game) return;
@@ -1037,6 +1075,10 @@ export class DisplayApp {
     const door = game.reveal;
     if (this.phase !== 'reveal' || door === undefined) return;
     const winner = findDoor(game, door)?.openedBy;
+    if (staysWrapped(game)) {
+      this.closeAgain(game, winner);
+      return;
+    }
     const closed = closeReveal(game);
     this.setGame(closed);
 
@@ -1066,6 +1108,21 @@ export class DisplayApp {
     }
     this.renderStatus();
     this.renderChoice();
+    this.broadcast();
+    this.grantWish();
+  }
+
+  /**
+   * The gift depended on its question and the answer was not right: the door
+   * closes again as if it had never opened. The person keeps the gift for
+   * later and chooses the next door.
+   */
+  private closeAgain(game: GameState, person: string | undefined): void {
+    this.resetShow();
+    this.setGame(closeReveal(game));
+    this.restore(true);
+    this.renderChoice();
+    this.say(t().quiz.staysWrapped(nameOf(this.players, person)));
     this.broadcast();
     this.grantWish();
   }

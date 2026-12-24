@@ -126,6 +126,7 @@ The app speaks English and German. The pictures show the built-in sample data wi
 - More than 200 questions in German and English: geography, history, culture, food, sport, language and Christmas customs. None comes twice in an evening.
 - Rather ask about your own family? [Upload your own questions](#your-own-questions) and they are asked instead.
 - A right answer earns a star, a wrong one costs nothing. The finale names who collected the most.
+- For more at stake: with **No gift** (**Kein Geschenk**) only a right answer unwraps. After a wrong one the gift closes again and waits for a later turn.
 - Off by default. Switch it on in the setup or at any time during the evening.
 
 **✨ A small show for every gift**
@@ -293,15 +294,17 @@ For suspense, the TV does not show how many gifts everybody has left, so nobody 
 
 The game mode is three switches: how the draw looks, in which order people are drawn, and whether a task comes with the gift. A new evening starts with the first choice of each.
 
-| Switch                      | Choice                                 | What happens                                                                                                                                     |
-| --------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Look** (**Darstellung**)  | **Under the tree** (**Unterm Baum**)   | One parcel per gift lies under a Christmas tree. Somebody picks a parcel, the bow comes off, and the name rises out of the box.                  |
-|                             | **Doors** (**Türchen**)                | The calendar: somebody picks a door, and it shows who is next.                                                                                   |
-|                             | **Reindeer race** (**Rentier-Rennen**) | Everybody with a gift left has a reindeer at the start. **Start the race** (**Rennen starten**) sends them off, and whose reindeer wins unwraps. |
-| **Order** (**Reihenfolge**) | **Random** (**Zufall**)                | A free draw. Who has more gifts left is drawn more often, but never twice in a row unless it cannot be avoided.                                  |
-|                             | **Rounds** (**Runden**)                | Everybody has a turn before somebody is up again. Within a round the order is drawn.                                                             |
-| **Task** (**Aufgabe**)      | **None** (**Keine**)                   | Whoever is drawn unwraps right away.                                                                                                             |
-|                             | **Quiz question** (**Quizfrage**)      | Whoever is drawn gets a question first: about Germany, or one of [your own](#your-own-questions).                                                |
+| Switch                                 | Choice                                 | What happens                                                                                                                                     |
+| -------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Look** (**Darstellung**)             | **Under the tree** (**Unterm Baum**)   | One parcel per gift lies under a Christmas tree. Somebody picks a parcel, the bow comes off, and the name rises out of the box.                  |
+|                                        | **Doors** (**Türchen**)                | The calendar: somebody picks a door, and it shows who is next.                                                                                   |
+|                                        | **Reindeer race** (**Rentier-Rennen**) | Everybody with a gift left has a reindeer at the start. **Start the race** (**Rennen starten**) sends them off, and whose reindeer wins unwraps. |
+| **Order** (**Reihenfolge**)            | **Random** (**Zufall**)                | A free draw. Who has more gifts left is drawn more often, but never twice in a row unless it cannot be avoided.                                  |
+|                                        | **Rounds** (**Runden**)                | Everybody has a turn before somebody is up again. Within a round the order is drawn.                                                             |
+| **Task** (**Aufgabe**)                 | **None** (**Keine**)                   | Whoever is drawn unwraps right away.                                                                                                             |
+|                                        | **Quiz question** (**Quizfrage**)      | Whoever is drawn gets a question first: about Germany, or one of [your own](#your-own-questions).                                                |
+| **Wrong answer** (**Falsche Antwort**) | **Costs nothing** (**Kostet nichts**)  | The gift is unwrapped all the same.                                                                                                              |
+|                                        | **No gift** (**Kein Geschenk**)        | Only a right answer unwraps, see [A wrong answer: no gift](#a-wrong-answer-no-gift). The switch shows up once the quiz question is on.           |
 
 **Where to choose.** Before the game starts, on the setup page under **How do you play?** (**Wie wird gespielt?**), right below the people. During the evening in the same place, or under **Game mode** (**Spielart**): the flag at the top of the TV, the key `M` or the menu of the remote.
 
@@ -321,11 +324,21 @@ The game mode is three switches: how the draw looks, in which order people are d
 With **Quiz question** (**Quizfrage**) switched on, the name comes with a general knowledge question about Germany and three answers.
 
 - **Answering.** Tap an answer on the remote, click it on the TV page or press `1`, `2` or `3`. The first answer counts.
-- **Right or wrong.** A right answer earns a star. A wrong one shows the right answer and costs nothing: the gift is unwrapped either way.
+- **Right or wrong.** A right answer earns a star. A wrong one shows the right answer and costs nothing: the gift is unwrapped either way, unless you play with [No gift](#a-wrong-answer-no-gift).
 - **No answer.** As long as nobody answered, **Next** reads **Continue without an answer** (**Ohne Antwort weiter**). Nobody has to answer.
 - **Stars.** The list of gifts shows the stars of everybody, and the finale names who answered the most questions right.
 - **Skip and undo.** Whoever steps in for somebody who is not in the room gets a new question. Undo takes the answer and its star back.
 - **The questions.** More than 200, in German and English, about geography, history, culture, food, sport, language and Christmas customs. No question comes twice in an evening, also across several calendars.
+
+#### A wrong answer: no gift
+
+With the quiz question on, a second switch appears below it: **Wrong answer** (**Falsche Antwort**). Set to **No gift** (**Kein Geschenk**), only a right answer unwraps.
+
+- **Wrong or no answer.** The parcel or door closes again, or the race does not count. The person keeps the gift and has another turn later.
+- **Who is next.** Whoever missed chooses the next parcel and is not drawn for it, unless nobody else has a gift left. In rounds, a round only ends when everybody in it has unwrapped.
+- **A new question every time.** The next gift comes with the next question of the evening, not with the one that was missed.
+- **Undo.** After a gift closed again, undo takes back the gift that was unwrapped before it.
+- **The end.** The evening only ends when every gift was earned with a right answer. Switch back to **Costs nothing** (**Kostet nichts**) at any time if it takes too long; it applies from the next gift on.
 
 #### Your own questions
 

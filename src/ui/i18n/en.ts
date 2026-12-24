@@ -112,9 +112,20 @@ export const en: Messages = {
     question: 'Quiz question',
     noneText: 'Whoever is drawn unwraps right away.',
     questionText:
-      'Whoever is drawn gets a question about Germany first. A right answer earns a star, a wrong one costs nothing.',
+      'Whoever is drawn gets a question about Germany first. A right answer earns a star.',
     questionTextOwn:
-      'Whoever is drawn gets one of your own questions first. A right answer earns a star, a wrong one costs nothing.',
+      'Whoever is drawn gets one of your own questions first. A right answer earns a star.',
+    wrongAnswer: 'Wrong answer',
+    lenient: 'Costs nothing',
+    strict: 'No gift',
+    lenientText: 'The gift is unwrapped all the same.',
+    strictText:
+      'Only a right answer unwraps the gift. After a wrong answer or none, the gift stays closed and the person has another turn later.',
+    nowStrict: 'From the next gift on, only a right answer unwraps',
+    nowLenient: 'From the next gift on, a wrong answer costs nothing',
+    ifRight: 'unwraps a gift if the answer is right',
+    notNow: 'does not unwrap this time',
+    staysWrapped: (name) => `${name} unwraps later`,
     nowOn: 'With a quiz question from the next gift on',
     nowOff: 'Without a quiz question from the next gift on',
     eyebrow: (topic) => `First the question · ${topic}`,

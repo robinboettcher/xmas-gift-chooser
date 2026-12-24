@@ -18,6 +18,8 @@ export interface RevealContent {
   /** the whole reveal as one sentence, for screen readers */
   label: string;
   name: string;
+  /** below the name: that the person unwraps a gift, or under which condition */
+  line: string;
   photo: string | undefined;
   colorIndex: number;
   /** how many gifts are left for the person; empty while the party hides that */
@@ -75,11 +77,7 @@ export class Reveal {
     h('div', { class: 'ring__clip ring__clip--left' }, h('div', { class: 'ring__arc' })),
   );
   private readonly name = h('h2', { class: 'reveal__name' });
-  private readonly line = h(
-    'p',
-    { class: 'reveal__line' },
-    tx((m) => m.game.unwraps),
-  );
+  private readonly line = h('p', { class: 'reveal__line' });
   private readonly extra = h('p', { class: 'reveal__extra' });
   /** holds the card with the question; empty and hidden without the quiz */
   private readonly quiz = h('div', { class: 'reveal__quiz', hidden: true });
@@ -162,6 +160,7 @@ export class Reveal {
   /** Writes the lines around the name, also again after the language changed. */
   relabel(content: RevealContent): void {
     this.door.textContent = content.title;
+    this.line.textContent = content.line;
     this.note.textContent = content.note;
     this.note.hidden = content.note === '';
     this.extra.textContent = content.afterwards;

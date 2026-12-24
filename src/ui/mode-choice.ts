@@ -14,6 +14,8 @@ export interface ModeChoiceState {
   rounds: boolean;
   /** a quiz question before unwrapping */
   quiz: boolean;
+  /** only a right answer unwraps the gift */
+  strict: boolean;
   /** false while a show runs: the look only changes between two gifts */
   canSwitchMode: boolean;
 }
@@ -52,6 +54,7 @@ export function modeChoice(handlers: {
   onMode(mode: Mode): void;
   onRounds(rounds: boolean): void;
   onQuiz(quiz: boolean): void;
+  onStrict(strict: boolean): void;
 }): ModeChoice {
   const look = question<Mode>(
     (m) => m.mode.look,
@@ -78,17 +81,28 @@ export function modeChoice(handlers: {
     ],
     handlers.onQuiz,
   );
+  // only shown with the quiz: what a wrong answer costs
+  const wrong = question<boolean>(
+    (m) => m.quiz.wrongAnswer,
+    [
+      { value: false, label: (m) => m.quiz.lenient },
+      { value: true, label: (m) => m.quiz.strict },
+    ],
+    handlers.onStrict,
+  );
+  wrong.el.classList.add('choice--wrong');
   const note = h(
     'p',
     { class: 'choice__note' },
     tx((m) => m.mode.betweenGifts),
   );
-  const el = h('div', { class: 'choices' }, look.el, order.el, task.el, note);
+  const el = h('div', { class: 'choices' }, look.el, order.el, task.el, wrong.el, note);
 
   let state: ModeChoiceState = {
     mode: DEFAULT_MODE,
     rounds: false,
     quiz: false,
+    strict: false,
     canSwitchMode: true,
   };
   const render = (next: ModeChoiceState = state): void => {
@@ -104,6 +118,11 @@ export function modeChoice(handlers: {
     for (const [quiz, button] of task.buttons) {
       button.setAttribute('aria-pressed', String(quiz === state.quiz));
     }
+    wrong.el.hidden = !state.quiz;
+    for (const [strict, button] of wrong.buttons) {
+      button.setAttribute('aria-pressed', String(strict === state.strict));
+    }
+    wrong.text.textContent = state.strict ? t().quiz.strictText : t().quiz.lenientText;
     task.text.textContent = !state.quiz
       ? t().quiz.noneText
       : ownQuestionCount() > 0
