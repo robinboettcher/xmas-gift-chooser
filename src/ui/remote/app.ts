@@ -11,6 +11,7 @@ import {
   hasStarted,
   isFinished,
   isPaused,
+  isStrict,
   modeOf,
   playsRounds,
   showsCounts,
@@ -32,7 +33,7 @@ import { doorTone, remoteGrid } from '../layout';
 import { modeChoice } from '../mode-choice';
 import { quizCard } from '../quiz/card';
 import { setOwnQuestions } from '../quiz/catalogue';
-import { crownText, quizView } from '../quiz/view';
+import { crownText, giftInDoubt, quizView, unwrapLine } from '../quiz/view';
 import { pinScreen } from '../pin';
 import { createSetup, type SetupView } from '../setup/setup';
 import {
@@ -101,6 +102,7 @@ export class RemoteApp {
     onMode: (mode) => this.send({ type: 'mode', mode }),
     onRounds: (on) => this.send({ type: 'rounds', on }),
     onQuiz: (on) => this.send({ type: 'quiz', on }),
+    onStrict: (on) => this.send({ type: 'strict', on }),
   });
   private readonly status = h('h1', { class: 'r-status', 'aria-live': 'polite' });
   private readonly body = h('main', { class: 'r-body' });
@@ -269,6 +271,7 @@ export class RemoteApp {
         mode: this.game ? modeOf(this.game) : DEFAULT_MODE,
         rounds: this.game ? playsRounds(this.game) : false,
         quiz: this.game ? asksQuestions(this.game) : false,
+        strict: this.game ? isStrict(this.game) : false,
       },
       onSaved: (config, choice) => {
         this.closeSetup();
@@ -277,6 +280,7 @@ export class RemoteApp {
         // at once, and during a show it follows after the gift.
         this.send({ type: 'rounds', on: choice.rounds });
         this.send({ type: 'quiz', on: choice.quiz });
+        this.send({ type: 'strict', on: choice.strict });
         this.send({ type: 'mode', mode: choice.mode });
       },
       onBack: () => {
@@ -418,6 +422,7 @@ export class RemoteApp {
       mode: game ? modeOf(game) : DEFAULT_MODE,
       rounds: game ? playsRounds(game) : false,
       quiz: game ? asksQuestions(game) : false,
+      strict: game ? isStrict(game) : false,
       canSwitchMode: this.snapshot?.phase === 'idle' && game !== null && !isPaused(game),
     });
   }
@@ -617,8 +622,11 @@ export class RemoteApp {
       color: colorIndexOf(this.players, door?.openedBy),
       photo: photoOf(door, player),
       passed: (game.passed ?? []).map((id) => nameOf(this.players, id)),
-      // how many gifts are left stays a secret while the party hides it
-      afterwards: showsCounts(game) ? afterwardsText(game, this.players, number) : null,
+      line: unwrapLine(quiz),
+      // how many gifts are left stays a secret while the party hides it, and
+      // nothing is counted down while it is open whether the gift is unwrapped
+      afterwards:
+        showsCounts(game) && !giftInDoubt(quiz) ? afterwardsText(game, this.players, number) : null,
       // whoever answered is in the room
       canPass: canPass(game) && (quiz === null || quiz.chosen === null),
       quiz,
@@ -651,7 +659,7 @@ export class RemoteApp {
         : null,
       avatar(reveal.name, reveal.color, reveal.photo, 'avatar--remote-hero'),
       h('h1', { class: 'r-panel__name' }, reveal.name),
-      h('p', { class: 'r-panel__text' }, t().game.unwraps),
+      h('p', { class: 'r-panel__text' }, reveal.line),
       reveal.afterwards === null ? null : h('p', { class: 'r-panel__note' }, reveal.afterwards),
       reveal.quiz
         ? quizCard(reveal.quiz, (option) =>

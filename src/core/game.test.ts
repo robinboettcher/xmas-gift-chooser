@@ -13,9 +13,11 @@ import {
   isConsistent,
   isFinished,
   isPaused,
+  isStrict,
   lastDrawn,
   matchesRoster,
   modeOf,
+  needsRightAnswer,
   newGame,
   openDoor,
   passDoor,
@@ -29,9 +31,11 @@ import {
   setQuiz,
   setRounds,
   setSound,
+  setStrict,
   settingsOf,
   showsCounts,
   starsOf,
+  staysWrapped,
   stillUnwrapping,
   undo,
   unwrappedBy,
@@ -836,5 +840,244 @@ describe('quiz', () => {
       snapshot: { view: 'game', phase: 'reveal', game, selected: null, opening: null, columns: 12 },
     });
     expect(new TextEncoder().encode(message).length).toBeLessThan(LIMITS.wsMessageBytes);
+  });
+});
+
+describe('quiz: only a right answer unwraps', () => {
+  function position(state: GameState, right: boolean): number {
+    const asked = askedFor(state, state.reveal as number);
+    if (!asked) throw new Error('no question in the reveal');
+    const order = answerOrder(asked.seed, asked.index);
+    return order.findIndex((answer) => (answer === 0) === right);
+  }
+
+  function strictGame(rng: Rng, ...gifts: number[]): GameState {
+    return setStrict(setQuiz(newGame(roster(...gifts), rng), true, rng), true, rng);
+  }
+
+  const open = (state: GameState, rng: Rng): GameState =>
+    openDoor(state, randomClosedDoor(state, rng) as number, noPhotos, rng);
+
+  it('is off by default: a wrong answer costs nothing', () => {
+    const rng = seededRng(1);
+    let game = setQuiz(newGame(roster(2, 2), rng), true, rng);
+    expect(isStrict(game)).toBe(false);
+    expect('strict' in (game.quiz ?? {})).toBe(false);
+    game = open(game, rng);
+    const door = game.reveal as number;
+    expect(needsRightAnswer(game, door)).toBe(false);
+    expect(staysWrapped(game)).toBe(false);
+    game = closeReveal(answerQuestion(game, position(game, false)));
+    expect(findDoor(game, door)?.openedBy).toBeDefined();
+    expect(game.missed).toBeUndefined();
+  });
+
+  it('unwraps after a right answer, with a star', () => {
+    const rng = seededRng(2);
+    let game = open(strictGame(rng, 2, 2), rng);
+    const door = game.reveal as number;
+    const person = lastDrawn(game) as string;
+    expect(needsRightAnswer(game, door)).toBe(true);
+    expect(staysWrapped(game)).toBe(true);
+    game = answerQuestion(game, position(game, true));
+    expect(staysWrapped(game)).toBe(false);
+    game = closeReveal(game);
+    expect(findDoor(game, door)?.openedBy).toBe(person);
+    expect(unwrappedBy(game, person)).toBe(1);
+    expect(starsOf(game, person)).toBe(1);
+    expect(game.missed).toBeUndefined();
+    expect(isConsistent(game)).toBe(true);
+    expect(parse(GameStateSchema, game)).toEqual(game);
+  });
+
+  it('closes the door again after a wrong answer or none, and the gift stays', () => {
+    for (const answers of [true, false]) {
+      const rng = seededRng(3);
+      const start = strictGame(rng, 2, 2);
+      let game = open(start, rng);
+      const door = game.reveal as number;
+      const person = lastDrawn(game) as string;
+      if (answers) game = answerQuestion(game, position(game, false));
+      expect(staysWrapped(game)).toBe(true);
+      game = closeReveal(game);
+
+      expect(game.reveal).toBeUndefined();
+      expect(findDoor(game, door)).toEqual({ number: door });
+      expect(game.history).toEqual([]);
+      expect(closedDoors(game)).toHaveLength(4);
+      expect(remainingFor(game, person)).toBe(2);
+      expect(starsOf(game, person)).toBe(0);
+      expect(game.missed).toBe(person);
+      // the question is used up: the next gift brings a new one
+      expect(game.quiz?.asked).toBe(1);
+      expect(isConsistent(game)).toBe(true);
+      expect(parse(GameStateSchema, game)).toEqual(game);
+    }
+  });
+
+  it('lets whoever missed choose the next door, and draws somebody else for it', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const rng = seededRng(seed);
+      let game = open(strictGame(rng, 3, 3, 3), rng);
+      const person = lastDrawn(game) as string;
+      game = closeReveal(game);
+      expect(lastDrawn(game)).toBe(person);
+
+      game = open(game, rng);
+      expect(game.missed).toBeUndefined();
+      expect(lastDrawn(game)).not.toBe(person);
+      expect(isConsistent(game)).toBe(true);
+    }
+  });
+
+  it('draws the same person again when nobody else has a gift left', () => {
+    const rng = seededRng(5);
+    let game = strictGame(rng, 1, 1);
+    game = open(game, rng);
+    const first = lastDrawn(game) as string;
+    game = closeReveal(answerQuestion(game, position(game, true)));
+    // the other person now misses again and again and still gets the last gift
+    for (let turn = 0; turn < 3; turn++) {
+      game = open(game, rng);
+      expect(lastDrawn(game)).not.toBe(first);
+      game = closeReveal(game);
+      expect(isFinished(game)).toBe(false);
+    }
+    game = open(game, rng);
+    game = closeReveal(answerQuestion(game, position(game, true)));
+    expect(isFinished(game)).toBe(true);
+    expect(game.missed).toBeUndefined();
+  });
+
+  it('keeps a round open until everybody in it has unwrapped', () => {
+    const rng = seededRng(6);
+    let game = setRounds(strictGame(rng, 2, 2, 2), true);
+    game = open(game, rng);
+    const missed = lastDrawn(game) as string;
+    game = closeReveal(game);
+    // the two others go first, then the person who missed is up again
+    const order: string[] = [];
+    for (let turn = 0; turn < 3; turn++) {
+      game = open(game, rng);
+      order.push(lastDrawn(game) as string);
+      game = closeReveal(answerQuestion(game, position(game, true)));
+    }
+    expect(order.slice(0, 2)).not.toContain(missed);
+    expect(order[2]).toBe(missed);
+    expect(roster(2, 2, 2).map((entry) => unwrappedBy(game, entry.id))).toEqual([1, 1, 1]);
+  });
+
+  it('applies from the next gift on when it is switched during a reveal', () => {
+    const rng = seededRng(7);
+    let game = open(setQuiz(newGame(roster(2, 2), rng), true, rng), rng);
+    const lenient = game.reveal as number;
+    game = setStrict(game, true, rng);
+    expect(isStrict(game)).toBe(true);
+    expect(needsRightAnswer(game, lenient)).toBe(false);
+    game = closeReveal(game);
+    expect(findDoor(game, lenient)?.openedBy).toBeDefined();
+
+    game = open(game, rng);
+    const strict = game.reveal as number;
+    game = setStrict(game, false, rng);
+    expect(isStrict(game)).toBe(false);
+    expect('strict' in (game.quiz ?? {})).toBe(false);
+    expect(needsRightAnswer(game, strict)).toBe(true);
+    game = closeReveal(game);
+    expect(findDoor(game, strict)).toEqual({ number: strict });
+  });
+
+  it('can be chosen before the questions are switched on, and waits for them', () => {
+    const rng = seededRng(8);
+    let game = setStrict(newGame(roster(2, 2), rng), true, rng);
+    expect(isStrict(game)).toBe(true);
+    expect(asksQuestions(game)).toBe(false);
+    game = open(game, rng);
+    expect(staysWrapped(game)).toBe(false);
+    game = closeReveal(game);
+    expect(game.history).toHaveLength(1);
+
+    game = open(setQuiz(game, true, rng), rng);
+    expect(staysWrapped(game)).toBe(true);
+    expect(setStrict(game, true, rng)).toBe(game);
+  });
+
+  it('asks whoever steps in under the same rule', () => {
+    const rng = seededRng(9);
+    let game = open(strictGame(rng, 2, 2), rng);
+    const door = game.reveal as number;
+    const absent = lastDrawn(game) as string;
+    game = passDoor(game, noPhotos, rng);
+    expect(lastDrawn(game)).not.toBe(absent);
+    expect(needsRightAnswer(game, door)).toBe(true);
+    game = closeReveal(game);
+    expect(findDoor(game, door)).toEqual({ number: door });
+    expect(game.passed).toBeUndefined();
+    expect(game.missed).not.toBe(absent);
+    expect(isConsistent(game)).toBe(true);
+  });
+
+  it('forgets who missed when the door before is undone or the person leaves', () => {
+    const rng = seededRng(10);
+    let game = open(strictGame(rng, 2, 2, 2), rng);
+    game = closeReveal(answerQuestion(game, position(game, true)));
+    game = closeReveal(open(game, rng));
+    const missed = game.missed as string;
+    expect(missed).toBeDefined();
+    expect(undo(game).missed).toBeUndefined();
+    expect(isConsistent(undo(game))).toBe(true);
+
+    const others = game.roster.filter((entry) => entry.id !== missed);
+    const adjusted = adjustGame(game, others);
+    expect(adjusted?.missed).toBeUndefined();
+    expect(adjusted && isConsistent(adjusted)).toBe(true);
+    expect(adjustGame(game, game.roster)?.missed).toBe(missed);
+  });
+
+  it('keeps the rule in a new calendar', () => {
+    const rng = seededRng(11);
+    const game = strictGame(rng, 2, 2);
+    const next = newGame(roster(2, 2), rng, settingsOf(game));
+    expect(isStrict(next)).toBe(true);
+    expect(next.missed).toBeUndefined();
+  });
+
+  it('still fits into one message with the largest calendar under this rule', () => {
+    const rng = seededRng(13);
+    const players = roster(...Array.from({ length: LIMITS.maxPlayers }, () => LIMITS.maxGifts));
+    const photos = (id: string): readonly string[] => [
+      photoFile(players.findIndex((p) => p.id === id) + 1, 1),
+    ];
+    let game = setRounds(setMode(newGame(players, rng), 'tree'), true);
+    game = { ...game, quiz: { on: true, seed: 0xffff_ffff, asked: 99_000, strict: true } };
+    while (!isFinished(game)) {
+      game = openDoor(game, randomClosedDoor(game, rng) as number, photos, rng);
+      game = answerQuestion(game, position(game, true));
+      if (!isFinished(game)) game = closeReveal(game);
+    }
+    expect(game.doors.every((door) => door.strict === true)).toBe(true);
+    const message = JSON.stringify({
+      type: 'state',
+      snapshot: { view: 'game', phase: 'reveal', game, selected: null, opening: null, columns: 12 },
+    });
+    expect(new TextEncoder().encode(message).length).toBeLessThan(LIMITS.wsMessageBytes);
+  });
+
+  it('rejects states in which the entries do not fit', () => {
+    const rng = seededRng(12);
+    const game = closeReveal(open(strictGame(rng, 2, 2), rng));
+    expect(isConsistent(game)).toBe(true);
+    // somebody missed while a reveal stands
+    const revealed = open(game, rng);
+    expect(isConsistent({ ...revealed, missed: game.missed as string })).toBe(false);
+    // somebody who is not at the party
+    expect(isConsistent({ ...game, missed: playerId(9) })).toBe(false);
+    // the rule on a door without a question
+    const [first, ...rest] = game.doors;
+    expect(isConsistent({ ...game, doors: [{ ...first!, strict: true }, ...rest] })).toBe(false);
+    expect(parse(GameStateSchema, { ...game, missed: 'somebody' })).toBeUndefined();
+    expect(
+      parse(GameStateSchema, { ...game, quiz: { ...game.quiz, strict: false } }),
+    ).toBeUndefined();
   });
 });

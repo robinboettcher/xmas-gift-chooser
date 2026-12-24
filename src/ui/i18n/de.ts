@@ -142,10 +142,24 @@ export const de = {
     question: 'Quizfrage',
     noneText: 'Wer gelost wird, packt gleich aus.',
     questionText:
-      'Wer gelost wird, bekommt erst eine Frage über Deutschland. Eine richtige Antwort bringt einen Stern, eine falsche kostet nichts.',
+      'Wer gelost wird, bekommt erst eine Frage über Deutschland. Eine richtige Antwort bringt einen Stern.',
     /** the same with questions the party uploaded itself */
     questionTextOwn:
-      'Wer gelost wird, bekommt erst eine eurer eigenen Fragen. Eine richtige Antwort bringt einen Stern, eine falsche kostet nichts.',
+      'Wer gelost wird, bekommt erst eine eurer eigenen Fragen. Eine richtige Antwort bringt einen Stern.',
+    /** the switch below: what a wrong answer costs */
+    wrongAnswer: 'Falsche Antwort',
+    lenient: 'Kostet nichts',
+    strict: 'Kein Geschenk',
+    lenientText: 'Das Geschenk wird trotzdem ausgepackt.',
+    strictText:
+      'Nur wer richtig antwortet, packt aus. Bei einer falschen oder keiner Antwort bleibt das Geschenk zu, und die Person ist später noch einmal dran.',
+    nowStrict: 'Ab dem nächsten Geschenk packt nur aus, wer richtig antwortet',
+    nowLenient: 'Ab dem nächsten Geschenk kostet eine falsche Antwort nichts',
+    /** below the name while the gift depends on the answer, and after a wrong one */
+    ifRight: 'darf auspacken, wenn die Antwort stimmt',
+    notNow: 'packt dieses Mal noch nicht aus',
+    /** on the TV once the gift is closed again */
+    staysWrapped: (name: string): string => `${name} packt später aus`,
     nowOn: 'Ab dem nächsten Geschenk mit Quizfrage',
     nowOff: 'Ab dem nächsten Geschenk ohne Quizfrage',
     eyebrow: (topic: string): string => `Erst die Frage · ${topic}`,

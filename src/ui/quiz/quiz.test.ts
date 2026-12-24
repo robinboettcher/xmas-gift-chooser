@@ -7,6 +7,7 @@ import {
   openDoor,
   randomClosedDoor,
   setQuiz,
+  setStrict,
 } from '../../core/game';
 import { ANSWERS } from '../../core/quiz';
 import { roster, seededRng } from '../../core/testing';
@@ -14,7 +15,7 @@ import type { GameState, Player } from '../../core/types';
 import { MESSAGES, setLanguage } from '../i18n';
 import { catalogue, ownQuestionCount, setOwnQuestions } from './catalogue';
 import { QUESTIONS, type Question, type Topic } from './questions';
-import { answeredRight, crownText, quizView } from './view';
+import { answeredRight, crownText, giftInDoubt, quizView, unwrapLine } from './view';
 
 const noPhotos = (): readonly string[] => [];
 const LANGUAGES = ['de', 'en'] as const;
@@ -237,6 +238,58 @@ describe("the party's own questions", () => {
       game = openDoor(game, randomClosedDoor(game, rng) as number, noPhotos, rng);
       expect(quizView(game, game.reveal as number)?.question).toBe('Wie heißt unser Hund?');
       game = closeReveal(game);
+    }
+  });
+});
+
+describe('a gift that depends on the answer', () => {
+  const catalogue: Question[] = [
+    {
+      topic: 'geography',
+      de: { question: 'Frage eins?', answers: ['richtig', 'falsch a', 'falsch b'] },
+      en: { question: 'Question one?', answers: ['right', 'wrong a', 'wrong b'] },
+    },
+  ];
+
+  function reveal(strict: boolean): GameState {
+    const rng = seededRng(3);
+    let game = setQuiz(newGame(roster(2, 2), rng), true, rng);
+    game = setStrict(game, strict, rng);
+    return openDoor(game, randomClosedDoor(game, rng) as number, noPhotos, rng);
+  }
+
+  it('says below the name what the answer decides', () => {
+    const game = reveal(true);
+    const open = quizView(game, game.reveal as number, catalogue);
+    if (!open) throw new Error('no question');
+    expect(open.strict).toBe(true);
+    expect(unwrapLine(open)).toBe('unwraps a gift if the answer is right');
+    expect(giftInDoubt(open)).toBe(true);
+
+    const right = answerQuestion(game, open.right);
+    const rightView = quizView(right, right.reveal as number, catalogue);
+    expect(unwrapLine(rightView)).toBe('gets to unwrap a gift');
+    expect(giftInDoubt(rightView)).toBe(false);
+
+    const wrong = answerQuestion(game, (open.right + 1) % ANSWERS);
+    const wrongView = quizView(wrong, wrong.reveal as number, catalogue);
+    expect(unwrapLine(wrongView)).toBe('does not unwrap this time');
+    expect(giftInDoubt(wrongView)).toBe(true);
+    expect(wrongView?.result).toBe('Not quite. The right answer is: right');
+
+    setLanguage('de');
+    expect(unwrapLine(open)).toBe('darf auspacken, wenn die Antwort stimmt');
+    expect(unwrapLine(wrongView)).toBe('packt dieses Mal noch nicht aus');
+  });
+
+  it('is unwrapped in any case without the rule, and without a question', () => {
+    const game = reveal(false);
+    const open = quizView(game, game.reveal as number, catalogue);
+    expect(open?.strict).toBe(false);
+    const wrong = answerQuestion(game, ((open?.right ?? 0) + 1) % ANSWERS);
+    for (const view of [open, quizView(wrong, wrong.reveal as number, catalogue), null]) {
+      expect(unwrapLine(view)).toBe('gets to unwrap a gift');
+      expect(giftInDoubt(view)).toBe(false);
     }
   });
 });

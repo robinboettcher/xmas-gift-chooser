@@ -103,8 +103,12 @@ export function stillUnwrapping(state: GameState): string[] {
     .map((entry) => entry.id);
 }
 
-/** The person drawn last. They choose the next door. */
+/**
+ * The person drawn last. They choose the next door. Somebody whose door
+ * closed again after a question counts as drawn last too.
+ */
 export function lastDrawn(state: GameState): string | undefined {
+  if (state.missed !== undefined) return state.missed;
   const last = state.history[state.history.length - 1];
   return last === undefined ? undefined : findDoor(state, last)?.openedBy;
 }
@@ -172,10 +176,15 @@ export function adjustGame(state: GameState, players: readonly RosterEntry[]): G
     roster: players.map(({ id, gifts }) => ({ id, gifts })),
     doors,
   };
-  // somebody who passed for the door in the reveal may have left the party since
-  const passed = state.passed?.filter((id) => players.some((p) => p.id === id));
-  if (passed === undefined || passed.length === 0) return without(adjusted, 'passed');
-  return { ...adjusted, passed };
+  // somebody who passed for the door in the reveal, or missed the last one, may have left since
+  const here = (id: string): boolean => players.some((p) => p.id === id);
+  const kept =
+    adjusted.missed !== undefined && !here(adjusted.missed)
+      ? without(adjusted, 'missed')
+      : adjusted;
+  const passed = state.passed?.filter(here);
+  if (passed === undefined || passed.length === 0) return without(kept, 'passed');
+  return { ...kept, passed };
 }
 
 export type OpenError = 'unknown-door' | 'already-open' | 'reveal-open';
@@ -222,7 +231,8 @@ function withDoorFor(
   const quiz = state.quiz?.on === true ? state.quiz : undefined;
 
   return {
-    ...state,
+    // the person drawn now is the one drawn last from here on
+    ...without(state, 'missed'),
     doors: state.doors.map((door) =>
       door.number === number
         ? {
@@ -230,6 +240,7 @@ function withDoorFor(
             openedBy: winner,
             ...(photo === undefined ? {} : { photo }),
             ...(quiz ? { q: quiz.asked } : {}),
+            ...(quiz?.strict === true ? { strict: true as const } : {}),
           }
         : door,
     ),
@@ -245,9 +256,17 @@ function without<K extends keyof GameState>(state: GameState, ...keys: K[]): Gam
   return copy;
 }
 
-/** Closes the large reveal. The door stays open. */
+/**
+ * Closes the large reveal. The door stays open, unless its gift depended on
+ * the question and the answer was not right: then the door closes again, the
+ * person keeps the gift for later and is not drawn for the very next one.
+ */
 export function closeReveal(state: GameState): GameState {
-  return state.reveal === undefined ? state : without(state, 'reveal', 'passed');
+  if (state.reveal === undefined) return state;
+  if (!staysWrapped(state)) return without(state, 'reveal', 'passed');
+  const person = findDoor(state, state.reveal)?.openedBy;
+  const closed = undo(state);
+  return person === undefined ? closed : { ...closed, missed: person };
 }
 
 /** Closes the door opened last and gives the person their gift and photo back. */
@@ -262,6 +281,7 @@ export function undo(state: GameState): GameState {
     },
     'reveal',
     'passed',
+    'missed',
   );
 }
 
@@ -354,7 +374,44 @@ export function asksQuestions(state: GameState): boolean {
 export function setQuiz(state: GameState, on: boolean, rng: Rng): GameState {
   if (asksQuestions(state) === on) return state;
   if (state.quiz) return { ...state, quiz: { ...state.quiz, on } };
-  return { ...state, quiz: { on, seed: Math.floor(rng() * 0x1_0000_0000) >>> 0, asked: 0 } };
+  return { ...state, quiz: { on, seed: newSeed(rng), asked: 0 } };
+}
+
+/** Fixes the order of the questions for the evening. */
+function newSeed(rng: Rng): number {
+  return Math.floor(rng() * 0x1_0000_0000) >>> 0;
+}
+
+/** True if a wrong answer costs the turn from the next gift on. */
+export function isStrict(state: GameState): boolean {
+  return state.quiz?.strict === true;
+}
+
+/**
+ * Decides what a wrong answer costs: nothing, or the turn. Then the door
+ * closes again and the gift stays for later. Like the questions themselves
+ * it applies from the next gift on; a reveal that stands keeps its rule.
+ */
+export function setStrict(state: GameState, strict: boolean, rng: Rng): GameState {
+  if (isStrict(state) === strict) return state;
+  // the rule can be chosen before the questions are switched on for the first time
+  const { on, seed, asked } = state.quiz ?? { on: false, seed: newSeed(rng), asked: 0 };
+  return { ...state, quiz: { on, seed, asked, ...(strict ? { strict: true as const } : {}) } };
+}
+
+/** True if the gift of a door depends on its question: only a right answer unwraps it. */
+export function needsRightAnswer(state: GameState, number: number): boolean {
+  const door = findDoor(state, number);
+  return door !== undefined && door.strict === true && door.q !== undefined;
+}
+
+/**
+ * True if the gift in the reveal stays wrapped when the reveal closes now:
+ * it depends on its question, and that was answered wrong or not at all.
+ */
+export function staysWrapped(state: GameState): boolean {
+  if (state.reveal === undefined || !needsRightAnswer(state, state.reveal)) return false;
+  return findDoor(state, state.reveal)?.a !== 0;
 }
 
 /** The question that came with a gift. */
@@ -452,6 +509,12 @@ export function isConsistent(state: GameState): boolean {
     if (!state.passed.every((id) => state.roster.some((r) => r.id === id))) return false;
   }
   if (state.paused === true && state.reveal !== undefined) return false;
+  // whoever missed a gift is known, and no reveal stands: the next door clears the entry
+  if (state.missed !== undefined) {
+    if (state.reveal !== undefined) return false;
+    if (!state.roster.some((r) => r.id === state.missed)) return false;
+  }
+  if (state.doors.some((door) => door.strict === true && door.q === undefined)) return false;
   // a question belongs to an open door, an answer to a question
   if (state.doors.some((door) => door.q !== undefined && door.openedBy === undefined)) return false;
   if (state.doors.some((door) => door.a !== undefined && door.q === undefined)) return false;

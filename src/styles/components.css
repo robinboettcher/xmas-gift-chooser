@@ -571,6 +571,24 @@ body {
   font-size: 0.9em;
 }
 
+/* four switches below each other are taller than a TV: there they stand in two columns */
+@media (min-width: 900px) {
+  .dialog--sheet:has(.choices) {
+    width: min(62em, calc(100vw - 2em));
+  }
+
+  .dialog--sheet .choices {
+    grid-template-columns: 1fr 1fr;
+    column-gap: 2.5em;
+    /* a switch with less text below it keeps its own height */
+    align-items: start;
+  }
+
+  .dialog--sheet .choice__note {
+    grid-column: 1 / -1;
+  }
+}
+
 /* ---------- the reindeer of the race, drawn in reindeer.ts ---------- */
 
 .reindeer {
